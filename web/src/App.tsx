@@ -1,0 +1,92 @@
+import { Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { FeedbackProvider } from './components/feedback';
+import Layout from './components/Layout';
+import { Button, EmptyState, Spinner } from './components/ui';
+import { ApiError, api } from './lib/api';
+import { UserContext } from './lib/user';
+import AgenciesPage from './pages/Agencies';
+import DashboardPage from './pages/Dashboard';
+import LeasesPage from './pages/Leases';
+import MessagesPage from './pages/Messages';
+import PropertiesPage from './pages/Properties';
+import PropertyDetailPage from './pages/PropertyDetail';
+import TenantsPage from './pages/Tenants';
+import type { User } from './types';
+
+function NotFound() {
+  return (
+    <EmptyState
+      title="Page not found"
+      description="The page you are looking for does not exist."
+      action={
+        <Link to="/" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+          Back to dashboard
+        </Link>
+      }
+    />
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [error, setError] = useState<{ status: number; message: string } | null>(null);
+
+  useEffect(() => {
+    api
+      .get<User>('/me')
+      .then(setUser)
+      .catch((e) => setError({ status: e instanceof ApiError ? e.status : 0, message: (e as Error).message }));
+  }, []);
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+            <Lock className="size-5" />
+          </div>
+          <h1 className="text-lg font-semibold">{error.status === 401 ? 'Not signed in' : 'Unable to load'}</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            {error.status === 401
+              ? 'Your session could not be verified. Sign in through Cloudflare Access and try again.'
+              : error.message}
+          </p>
+          <Button className="mt-6" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner className="size-6" />
+      </div>
+    );
+  }
+
+  return (
+    <UserContext.Provider value={user}>
+      <FeedbackProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<DashboardPage />} />
+              <Route path="properties" element={<PropertiesPage />} />
+              <Route path="properties/:id" element={<PropertyDetailPage />} />
+              <Route path="leases" element={<LeasesPage />} />
+              <Route path="tenants" element={<TenantsPage />} />
+              <Route path="agencies" element={<AgenciesPage />} />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </FeedbackProvider>
+    </UserContext.Provider>
+  );
+}

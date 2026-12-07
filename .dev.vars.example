@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development (`wrangler dev`).
+# Requests without a Cloudflare Access header are authenticated as this user.
+# The user is auto-provisioned in the `users` table on first request.
+DEV_USER_EMAIL=dev@example.com
