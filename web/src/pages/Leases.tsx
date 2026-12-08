@@ -5,11 +5,14 @@ import LeaseFormModal from '../components/LeaseFormModal';
 import LeasesTable from '../components/LeasesTable';
 import { Button, Card, EmptyState, ErrorBlock, LoadingBlock, PageHeader, SearchInput, Segmented, Select } from '../components/ui';
 import { api, qs } from '../lib/api';
-import { formatMoney } from '../lib/format';
+import { useFormat } from '../lib/format';
 import { useApi, useDebounced } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Agency, Lease, LeaseStatus, Property } from '../types';
 
 export default function LeasesPage() {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [status, setStatus] = useState<'' | LeaseStatus>('active');
   const [propertyId, setPropertyId] = useState('');
   const [agencyId, setAgencyId] = useState('');
@@ -28,15 +31,15 @@ export default function LeasesPage() {
 
   const remove = async (l: Lease) => {
     const ok = await confirm({
-      title: 'Delete lease?',
-      message: `The lease of ${l.property_nickname} with ${l.tenant_name} will be deleted. Linked documents and threads are kept but unlinked.`,
-      confirmLabel: 'Delete',
+      title: t('leases.deleteTitle'),
+      message: t('leases.deleteMessageGlobal', { property: l.property_nickname, tenant: l.tenant_name }),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.del(`/leases/${l.id}`);
-      toast('Lease deleted');
+      toast(t('leases.deleted'));
       void reload();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -46,11 +49,11 @@ export default function LeasesPage() {
   return (
     <>
       <PageHeader
-        title="Leases"
-        subtitle={data && total > 0 ? `${formatMoney(total)} / month across active leases shown` : undefined}
+        title={t('leases.title')}
+        subtitle={data && total > 0 ? t('leases.activeTotalSubtitle', { amount: fmt.formatMoney(total) }) : undefined}
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setForm({})}>
-            New lease
+            {t('leases.new')}
           </Button>
         }
       />
@@ -59,22 +62,32 @@ export default function LeasesPage() {
           value={status}
           onChange={setStatus}
           options={[
-            { id: 'active', label: 'Active' },
-            { id: 'pending', label: 'Pending' },
-            { id: 'ended', label: 'Ended' },
-            { id: '', label: 'All' },
+            { id: 'active', label: fmt.leaseStatus('active').label },
+            { id: 'pending', label: fmt.leaseStatus('pending').label },
+            { id: 'ended', label: fmt.leaseStatus('ended').label },
+            { id: '', label: t('common.all') },
           ]}
         />
-        <Select value={propertyId} onChange={(e) => setPropertyId(e.target.value)} className="w-auto min-w-40" aria-label="Property">
-          <option value="">All properties</option>
+        <Select
+          value={propertyId}
+          onChange={(e) => setPropertyId(e.target.value)}
+          className="w-auto min-w-40"
+          aria-label={t('leases.col.property')}
+        >
+          <option value="">{t('leases.allProperties')}</option>
           {properties.data?.map((p) => (
             <option key={p.id} value={p.id}>
               {p.nickname}
             </option>
           ))}
         </Select>
-        <Select value={agencyId} onChange={(e) => setAgencyId(e.target.value)} className="w-auto min-w-40" aria-label="Agency">
-          <option value="">All agencies</option>
+        <Select
+          value={agencyId}
+          onChange={(e) => setAgencyId(e.target.value)}
+          className="w-auto min-w-40"
+          aria-label={t('leases.col.agency')}
+        >
+          <option value="">{t('leases.allAgencies')}</option>
           {agencies.data?.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -83,10 +96,10 @@ export default function LeasesPage() {
         </Select>
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={expiring} onChange={(e) => setExpiring(e.target.checked)} className="rounded border-slate-300" />
-          Ending within 60 days
+          {t('leases.endingWithin60')}
         </label>
         <div className="sm:ml-auto">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search property, tenant…" />
+          <SearchInput value={search} onChange={setSearch} placeholder={t('leases.searchPlaceholder')} />
         </div>
       </div>
 
@@ -95,7 +108,7 @@ export default function LeasesPage() {
         {loading && !data ? (
           <LoadingBlock />
         ) : data?.length === 0 ? (
-          <EmptyState icon={<ScrollText className="size-5" />} title="No leases match these filters" />
+          <EmptyState icon={<ScrollText className="size-5" />} title={t('leases.empty')} />
         ) : (
           data && <LeasesTable leases={data} onEdit={(l) => setForm({ lease: l })} onDelete={(l) => void remove(l)} />
         )}
@@ -107,7 +120,7 @@ export default function LeasesPage() {
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
-            toast('Lease saved');
+            toast(t('leases.saved'));
             void reload();
           }}
         />

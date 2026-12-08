@@ -5,6 +5,7 @@ import { FeedbackProvider } from './components/feedback';
 import Layout from './components/Layout';
 import { Button, EmptyState, Spinner } from './components/ui';
 import { ApiError, api } from './lib/api';
+import { useI18n } from './lib/i18n';
 import { UserContext } from './lib/user';
 import AgenciesPage from './pages/Agencies';
 import DashboardPage from './pages/Dashboard';
@@ -16,13 +17,14 @@ import TenantsPage from './pages/Tenants';
 import type { User } from './types';
 
 function NotFound() {
+  const { t } = useI18n();
   return (
     <EmptyState
-      title="Page not found"
-      description="The page you are looking for does not exist."
+      title={t('notFound.title')}
+      description={t('notFound.description')}
       action={
         <Link to="/" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          Back to dashboard
+          {t('notFound.back')}
         </Link>
       }
     />
@@ -30,6 +32,7 @@ function NotFound() {
 }
 
 export default function App() {
+  const { t, locale, setLocale } = useI18n();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
 
@@ -47,15 +50,18 @@ export default function App() {
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
             <Lock className="size-5" />
           </div>
-          <h1 className="text-lg font-semibold">{error.status === 401 ? 'Not signed in' : 'Unable to load'}</h1>
+          <h1 className="text-lg font-semibold">
+            {error.status === 401 ? t('auth.notSignedIn') : t('auth.unableToLoad')}
+          </h1>
           <p className="mt-2 text-sm text-slate-500">
-            {error.status === 401
-              ? 'Your session could not be verified. Sign in through Cloudflare Access and try again.'
-              : error.message}
+            {error.status === 401 ? t('auth.sessionError') : error.message}
           </p>
-          <Button className="mt-6" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <Button onClick={() => window.location.reload()}>{t('auth.reload')}</Button>
+            <Button variant="secondary" onClick={() => setLocale(locale === 'pt-BR' ? 'en' : 'pt-BR')}>
+              {locale === 'pt-BR' ? 'EN' : 'PT-BR'}
+            </Button>
+          </div>
         </div>
       </div>
     );

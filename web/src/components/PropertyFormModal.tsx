@@ -1,6 +1,7 @@
 import { api } from '../lib/api';
-import { fromCents, toCents } from '../lib/format';
+import { fromCents, toCents, useFormat } from '../lib/format';
 import { useFormState, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Property, PropertyStatus } from '../types';
 import { Button, Field, FormError, Input, Modal, Select, Textarea } from './ui';
 
@@ -13,6 +14,8 @@ export default function PropertyFormModal({
   onClose: () => void;
   onSaved: (p: Property) => void;
 }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const { values, bind } = useFormState({
     nickname: property?.nickname ?? '',
     address: property?.address ?? '',
@@ -27,7 +30,7 @@ export default function PropertyFormModal({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const cents = toCents(values.estimated_value);
-    if (Number.isNaN(cents)) return setError('Estimated value must be a number');
+    if (Number.isNaN(cents)) return setError(t('propertyForm.errorValueNumber'));
     void run(async () => {
       const body = {
         nickname: values.nickname,
@@ -49,15 +52,15 @@ export default function PropertyFormModal({
     <Modal
       open
       onClose={onClose}
-      title={property ? 'Edit property' : 'New property'}
+      title={property ? t('propertyForm.editTitle') : t('propertyForm.newTitle')}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="property-form" loading={saving}>
-            Save
+            {t('common.save')}
           </Button>
         </>
       }
@@ -66,31 +69,35 @@ export default function PropertyFormModal({
         <div className="sm:col-span-2">
           <FormError message={error} />
         </div>
-        <Field label="Nickname" required error={fieldErrors.nickname}>
-          <Input {...bind('nickname')} required placeholder="e.g. Paulista Apt 1204" />
+        <Field label={t('propertyForm.nickname')} required error={fieldErrors.nickname}>
+          <Input {...bind('nickname')} required placeholder={t('propertyForm.nicknamePlaceholder')} />
         </Field>
-        <Field label="Status" error={fieldErrors.status}>
+        <Field label={t('common.status')} error={fieldErrors.status}>
           <Select {...bind('status')}>
-            <option value="vacant">Vacant</option>
-            <option value="rented">Rented</option>
-            <option value="maintenance">Maintenance</option>
+            <option value="vacant">{fmt.propertyStatus('vacant').label}</option>
+            <option value="rented">{fmt.propertyStatus('rented').label}</option>
+            <option value="maintenance">{fmt.propertyStatus('maintenance').label}</option>
           </Select>
         </Field>
-        <Field label="Address" required className="sm:col-span-2" error={fieldErrors.address}>
+        <Field label={t('propertyForm.address')} required className="sm:col-span-2" error={fieldErrors.address}>
           <Input {...bind('address')} required />
         </Field>
-        <Field label="Registration number" hint="Land registry (matrícula) reference" error={fieldErrors.registration_number}>
+        <Field
+          label={t('propertyForm.registrationNumber')}
+          hint={t('propertyForm.registrationHint')}
+          error={fieldErrors.registration_number}
+        >
           <Input {...bind('registration_number')} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Estimated value" error={fieldErrors.estimated_value_cents}>
+          <Field label={t('propertyForm.estimatedValue')} error={fieldErrors.estimated_value_cents}>
             <Input {...bind('estimated_value')} type="number" min="0" step="0.01" inputMode="decimal" />
           </Field>
-          <Field label="Valuation date" error={fieldErrors.valuation_date}>
+          <Field label={t('propertyForm.valuationDate')} error={fieldErrors.valuation_date}>
             <Input {...bind('valuation_date')} type="date" />
           </Field>
         </div>
-        <Field label="Notes" className="sm:col-span-2" error={fieldErrors.notes}>
+        <Field label={t('common.notes')} className="sm:col-span-2" error={fieldErrors.notes}>
           <Textarea {...bind('notes')} rows={4} />
         </Field>
       </form>

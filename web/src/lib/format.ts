@@ -1,28 +1,44 @@
+import { useMemo } from 'react';
 import type {
   Channel,
-  DocumentCategory,
   Direction,
+  DocumentCategory,
   LeaseStatus,
   PropertyStatus,
   RenewalType,
+  Role,
   ThreadType,
 } from '../types';
+import { INTL_LOCALE, translate, useI18n, type Locale } from './i18n';
 
 /** Display currency. Amounts are stored in integer cents. */
 export const CURRENCY = 'BRL';
-const LOCALE = 'en-US';
 
-const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
-const moneyCompact = new Intl.NumberFormat(LOCALE, {
-  style: 'currency',
-  currency: CURRENCY,
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+const moneyFormatters: Record<Locale, Intl.NumberFormat> = {
+  'pt-BR': new Intl.NumberFormat(INTL_LOCALE['pt-BR'], { style: 'currency', currency: CURRENCY }),
+  en: new Intl.NumberFormat(INTL_LOCALE.en, { style: 'currency', currency: CURRENCY }),
+};
 
-export const formatMoney = (cents: number | null | undefined) => (cents == null ? '—' : money.format(cents / 100));
-export const formatMoneyCompact = (cents: number | null | undefined) =>
-  cents == null ? '—' : moneyCompact.format(cents / 100);
+const moneyCompactFormatters: Record<Locale, Intl.NumberFormat> = {
+  'pt-BR': new Intl.NumberFormat(INTL_LOCALE['pt-BR'], {
+    style: 'currency',
+    currency: CURRENCY,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }),
+  en: new Intl.NumberFormat(INTL_LOCALE.en, {
+    style: 'currency',
+    currency: CURRENCY,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }),
+};
+
+export const formatMoney = (cents: number | null | undefined, locale: Locale = 'pt-BR') =>
+  cents == null ? '—' : moneyFormatters[locale].format(cents / 100);
+
+export const formatMoneyCompact = (cents: number | null | undefined, locale: Locale = 'pt-BR') =>
+  cents == null ? '—' : moneyCompactFormatters[locale].format(cents / 100);
 
 /** "1234.56" -> 123456; empty -> null */
 export function toCents(value: string): number | null {
@@ -34,15 +50,19 @@ export function toCents(value: string): number | null {
 export const fromCents = (cents: number | null | undefined) => (cents == null ? '' : (cents / 100).toFixed(2));
 
 /** Formats a YYYY-MM-DD date without timezone shifts. */
-export function formatDate(date: string | null | undefined): string {
+export function formatDate(date: string | null | undefined, locale: Locale = 'pt-BR'): string {
   if (!date) return '—';
   const [y, m, d] = date.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(INTL_LOCALE[locale], {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
-export function formatDateTime(iso: string | null | undefined): string {
+export function formatDateTime(iso: string | null | undefined, locale: Locale = 'pt-BR'): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString(LOCALE, {
+  return new Date(iso).toLocaleString(INTL_LOCALE[locale], {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -51,21 +71,30 @@ export function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
-export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+export function formatTime(iso: string, locale: Locale = 'pt-BR'): string {
+  return new Date(iso).toLocaleTimeString(INTL_LOCALE[locale], { hour: 'numeric', minute: '2-digit' });
 }
 
-export function formatRelative(iso: string | null | undefined): string {
+export function formatDayHeading(iso: string, locale: Locale = 'pt-BR'): string {
+  return new Date(iso).toLocaleDateString(INTL_LOCALE[locale], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatRelative(iso: string | null | undefined, locale: Locale = 'pt-BR'): string {
   if (!iso) return '';
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.round(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return translate(locale, 'time.justNow');
+  if (mins < 60) return translate(locale, 'time.minsAgo', { count: mins });
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return translate(locale, 'time.hoursAgo', { count: hours });
   const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return formatDate(iso.slice(0, 10));
+  if (days < 30) return translate(locale, 'time.daysAgo', { count: days });
+  return formatDate(iso.slice(0, 10), locale);
 }
 
 export function formatBytes(n: number | null | undefined): string {
@@ -75,11 +104,11 @@ export function formatBytes(n: number | null | undefined): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function daysLabel(days: number | null | undefined): string {
+export function daysLabel(days: number | null | undefined, locale: Locale = 'pt-BR'): string {
   if (days == null) return '';
-  if (days < 0) return `${-days}d overdue`;
-  if (days === 0) return 'today';
-  return `in ${days}d`;
+  if (days < 0) return translate(locale, 'days.overdue', { count: -days });
+  if (days === 0) return translate(locale, 'days.today');
+  return translate(locale, 'days.in', { count: days });
 }
 
 /** Local datetime-local input value for "now". */
@@ -91,54 +120,59 @@ export function nowLocalInput(): string {
 
 export type Tone = 'gray' | 'green' | 'amber' | 'red' | 'blue' | 'indigo' | 'violet' | 'emerald' | 'sky';
 
-export const PROPERTY_STATUS: Record<PropertyStatus, { label: string; tone: Tone }> = {
-  rented: { label: 'Rented', tone: 'green' },
-  vacant: { label: 'Vacant', tone: 'amber' },
-  maintenance: { label: 'Maintenance', tone: 'violet' },
+export const PROPERTY_STATUS_TONE: Record<PropertyStatus, Tone> = {
+  rented: 'green',
+  vacant: 'amber',
+  maintenance: 'violet',
 };
 
-export const LEASE_STATUS: Record<LeaseStatus, { label: string; tone: Tone }> = {
-  active: { label: 'Active', tone: 'green' },
-  pending: { label: 'Pending', tone: 'blue' },
-  ended: { label: 'Ended', tone: 'gray' },
+export const LEASE_STATUS_TONE: Record<LeaseStatus, Tone> = {
+  active: 'green',
+  pending: 'blue',
+  ended: 'gray',
 };
 
-export const RENEWAL_TYPE: Record<RenewalType, string> = {
-  automatic: 'Automatic',
-  addendum_required: 'Addendum required',
-  notice_30d: '30-day notice',
-  notice_60d: '60-day notice',
-  other: 'Other',
+export const THREAD_TYPE_TONE: Record<ThreadType, Tone> = {
+  internal: 'indigo',
+  tenant_log: 'emerald',
+  agency_log: 'sky',
 };
 
-export const DOC_CATEGORY: Record<DocumentCategory, string> = {
-  lease: 'Lease',
-  addendum: 'Addendum',
-  deed: 'Deed',
-  inspection: 'Inspection',
-  tax: 'Tax',
-  correspondence: 'Correspondence',
-  other: 'Other',
-};
+export const RENEWAL_TYPES: RenewalType[] = ['automatic', 'addendum_required', 'notice_30d', 'notice_60d', 'other'];
 
-export const THREAD_TYPE: Record<ThreadType, { label: string; tone: Tone }> = {
-  internal: { label: 'Internal', tone: 'indigo' },
-  tenant_log: { label: 'Tenant log', tone: 'emerald' },
-  agency_log: { label: 'Agency log', tone: 'sky' },
-};
+export const DOC_CATEGORIES: DocumentCategory[] = [
+  'lease',
+  'addendum',
+  'deed',
+  'inspection',
+  'tax',
+  'correspondence',
+  'other',
+];
 
-export const DIRECTION: Record<Direction, string> = {
-  internal: 'Internal note',
-  outbound: 'Outbound',
-  inbound: 'Inbound',
-};
+export function useFormat() {
+  const { locale, t } = useI18n();
 
-export const CHANNEL: Record<Channel, string> = {
-  platform: 'Platform',
-  whatsapp: 'WhatsApp',
-  email: 'Email',
-  phone: 'Phone',
-  in_person: 'In person',
-};
-
-export const ADJUSTMENT_INDEXES = ['IPCA', 'IGP-M', 'INPC', 'IVAR', 'IGP-DI', 'Fixed'];
+  return useMemo(
+    () => ({
+      formatMoney: (cents: number | null | undefined) => formatMoney(cents, locale),
+      formatMoneyCompact: (cents: number | null | undefined) => formatMoneyCompact(cents, locale),
+      formatDate: (date: string | null | undefined) => formatDate(date, locale),
+      formatDateTime: (iso: string | null | undefined) => formatDateTime(iso, locale),
+      formatTime: (iso: string) => formatTime(iso, locale),
+      formatDayHeading: (iso: string) => formatDayHeading(iso, locale),
+      formatRelative: (iso: string | null | undefined) => formatRelative(iso, locale),
+      daysLabel: (days: number | null | undefined) => daysLabel(days, locale),
+      propertyStatus: (s: PropertyStatus) => ({ label: t(`propertyStatus.${s}`), tone: PROPERTY_STATUS_TONE[s] }),
+      leaseStatus: (s: LeaseStatus) => ({ label: t(`leaseStatus.${s}`), tone: LEASE_STATUS_TONE[s] }),
+      renewalType: (r: RenewalType) => t(`renewalType.${r}`),
+      docCategory: (c: DocumentCategory) => t(`docCategory.${c}`),
+      threadType: (ty: ThreadType) => ({ label: t(`threadType.${ty}`), tone: THREAD_TYPE_TONE[ty] }),
+      direction: (d: Direction) => t(`direction.${d}`),
+      channel: (c: Channel) => t(`channel.${c}`),
+      role: (r: Role) => t(`role.${r}`),
+      adjustmentIndexes: ['IPCA', 'IGP-M', 'INPC', 'IVAR', 'IGP-DI', t('adjustment.fixed')],
+    }),
+    [locale, t],
+  );
+}

@@ -1,6 +1,7 @@
 import { api } from '../lib/api';
-import { ADJUSTMENT_INDEXES, RENEWAL_TYPE, fromCents, toCents } from '../lib/format';
+import { RENEWAL_TYPES, fromCents, toCents, useFormat } from '../lib/format';
 import { useApi, useFormState, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Agency, Lease, Property, Tenant } from '../types';
 import { Button, Field, FormError, Input, Modal, Select, Textarea } from './ui';
 
@@ -15,6 +16,8 @@ export default function LeaseFormModal({
   onClose: () => void;
   onSaved: (l: Lease) => void;
 }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const properties = useApi<Property[]>('/properties');
   const tenants = useApi<Tenant[]>('/tenants');
   const agencies = useApi<Agency[]>('/agencies');
@@ -36,9 +39,9 @@ export default function LeaseFormModal({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const rent = toCents(values.rent);
-    if (rent === null || Number.isNaN(rent)) return setError('Rent amount is required and must be a number');
+    if (rent === null || Number.isNaN(rent)) return setError(t('leaseForm.errorRentRequired'));
     if (values.end_date && values.start_date && values.end_date < values.start_date) {
-      return setError('End date must be on or after the start date');
+      return setError(t('leaseForm.errorEndBeforeStart'));
     }
     void run(async () => {
       const body = {
@@ -62,15 +65,15 @@ export default function LeaseFormModal({
     <Modal
       open
       onClose={onClose}
-      title={lease ? 'Edit lease' : 'New lease'}
+      title={lease ? t('leaseForm.editTitle') : t('leaseForm.newTitle')}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="lease-form" loading={saving}>
-            Save
+            {t('common.save')}
           </Button>
         </>
       }
@@ -79,9 +82,9 @@ export default function LeaseFormModal({
         <div className="sm:col-span-2">
           <FormError message={error} />
         </div>
-        <Field label="Property" required error={fieldErrors.property_id}>
+        <Field label={t('leases.col.property')} required error={fieldErrors.property_id}>
           <Select {...bind('property_id')} required>
-            <option value="">Select a property…</option>
+            <option value="">{t('leaseForm.selectProperty')}</option>
             {properties.data?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nickname}
@@ -89,19 +92,19 @@ export default function LeaseFormModal({
             ))}
           </Select>
         </Field>
-        <Field label="Tenant" required error={fieldErrors.tenant_id}>
+        <Field label={t('leases.col.tenant')} required error={fieldErrors.tenant_id}>
           <Select {...bind('tenant_id')} required>
-            <option value="">Select a tenant…</option>
-            {tenants.data?.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.full_name}
+            <option value="">{t('leaseForm.selectTenant')}</option>
+            {tenants.data?.map((tn) => (
+              <option key={tn.id} value={tn.id}>
+                {tn.full_name}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Agency" hint="Leave empty for direct rentals" error={fieldErrors.agency_id}>
+        <Field label={t('leases.col.agency')} hint={t('leaseForm.agencyHint')} error={fieldErrors.agency_id}>
           <Select {...bind('agency_id')}>
-            <option value="">No agency (direct)</option>
+            <option value="">{t('leaseForm.noAgency')}</option>
             {agencies.data?.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -110,41 +113,41 @@ export default function LeaseFormModal({
             ))}
           </Select>
         </Field>
-        <Field label="Status" error={fieldErrors.status}>
+        <Field label={t('common.status')} error={fieldErrors.status}>
           <Select {...bind('status')}>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="ended">Ended</option>
+            <option value="active">{fmt.leaseStatus('active').label}</option>
+            <option value="pending">{fmt.leaseStatus('pending').label}</option>
+            <option value="ended">{fmt.leaseStatus('ended').label}</option>
           </Select>
         </Field>
-        <Field label="Monthly rent" required error={fieldErrors.rent_amount_cents}>
+        <Field label={t('leaseForm.monthlyRent')} required error={fieldErrors.rent_amount_cents}>
           <Input {...bind('rent')} type="number" min="0" step="0.01" inputMode="decimal" required />
         </Field>
-        <Field label="Adjustment index" error={fieldErrors.adjustment_index}>
+        <Field label={t('leaseForm.adjustmentIndex')} error={fieldErrors.adjustment_index}>
           <Input {...bind('adjustment_index')} list="adjustment-indexes" />
           <datalist id="adjustment-indexes">
-            {ADJUSTMENT_INDEXES.map((i) => (
+            {fmt.adjustmentIndexes.map((i) => (
               <option key={i} value={i} />
             ))}
           </datalist>
         </Field>
-        <Field label="Start date" required error={fieldErrors.start_date}>
+        <Field label={t('leaseForm.startDate')} required error={fieldErrors.start_date}>
           <Input {...bind('start_date')} type="date" required />
         </Field>
-        <Field label="End date" hint="Leave empty for an open-ended lease" error={fieldErrors.end_date}>
+        <Field label={t('leaseForm.endDate')} hint={t('leaseForm.endDateHint')} error={fieldErrors.end_date}>
           <Input {...bind('end_date')} type="date" min={values.start_date || undefined} />
         </Field>
-        <Field label="Renewal type" error={fieldErrors.renewal_type}>
+        <Field label={t('leaseForm.renewalType')} error={fieldErrors.renewal_type}>
           <Select {...bind('renewal_type')}>
-            {Object.entries(RENEWAL_TYPE).map(([k, v]) => (
+            {RENEWAL_TYPES.map((k) => (
               <option key={k} value={k}>
-                {v}
+                {fmt.renewalType(k)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Renewal terms" className="sm:col-span-2" error={fieldErrors.renewal_terms}>
-          <Textarea {...bind('renewal_terms')} rows={3} placeholder="Notice periods, penalties, conditions…" />
+        <Field label={t('leaseForm.renewalTerms')} className="sm:col-span-2" error={fieldErrors.renewal_terms}>
+          <Textarea {...bind('renewal_terms')} rows={3} placeholder={t('leaseForm.renewalTermsPlaceholder')} />
         </Field>
       </form>
     </Modal>

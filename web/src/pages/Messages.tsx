@@ -1,12 +1,14 @@
 import { useSearchParams } from 'react-router';
 import ThreadsWorkspace from '../components/Threads';
 import { PageHeader } from '../components/ui';
+import { useI18n } from '../lib/i18n';
 import type { ThreadType } from '../types';
 
 const TYPES = ['all', 'internal', 'tenant_log', 'agency_log'] as const;
 type TypeTab = (typeof TYPES)[number];
 
 export default function MessagesPage() {
+  const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('thread')) || null;
   const typeParam = params.get('type') as TypeTab | null;
@@ -27,13 +29,13 @@ export default function MessagesPage() {
 
   return (
     <>
-      <PageHeader title="Messages" subtitle="Internal discussions and logs of conversations with tenants and agencies" />
+      <PageHeader title={t('messages.title')} subtitle={t('messages.subtitle')} />
       <ThreadsWorkspace
         showTypeTabs
         initialType={type}
         selectedId={selected}
         onSelect={(id) => update({ thread: id })}
-        onTypeChange={(t) => update({ type: t })}
+        onTypeChange={(next) => update({ type: next })}
         heightClass="h-[calc(100vh-14rem)]"
       />
     </>

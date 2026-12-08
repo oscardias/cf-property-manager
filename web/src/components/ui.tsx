@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import type { Tone } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -227,13 +228,14 @@ export function LoadingBlock() {
 }
 
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <div className="flex-1">{message}</div>
       {onRetry && (
         <button type="button" onClick={onRetry} className="font-medium underline">
-          Retry
+          {t('common.retry')}
         </button>
       )}
     </div>
@@ -280,6 +282,7 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -305,7 +308,7 @@ export function Modal({
       >
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label={t('common.close')} onClick={onClose}>
             <X className="size-4" />
           </IconButton>
         </div>
@@ -369,12 +372,13 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
 }
 
 export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { t } = useI18n();
   return (
     <Input
       type="search"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder ?? 'Search…'}
+      placeholder={placeholder ?? t('common.search')}
       className="w-full sm:w-64"
     />
   );

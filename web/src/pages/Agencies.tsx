@@ -22,9 +22,11 @@ import {
 } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useApi, useDebounced, useFormState, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Agency } from '../types';
 
 function AgencyFormModal({ agency, onClose, onSaved }: { agency?: Agency; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
   const { values, bind } = useFormState({
     name: agency?.name ?? '',
     tax_id: agency?.tax_id ?? '',
@@ -50,15 +52,15 @@ function AgencyFormModal({ agency, onClose, onSaved }: { agency?: Agency; onClos
     <Modal
       open
       onClose={onClose}
-      title={agency ? 'Edit agency' : 'New agency'}
+      title={agency ? t('agencyForm.editTitle') : t('agencyForm.newTitle')}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="agency-form" loading={saving}>
-            Save
+            {t('common.save')}
           </Button>
         </>
       }
@@ -67,25 +69,25 @@ function AgencyFormModal({ agency, onClose, onSaved }: { agency?: Agency; onClos
         <div className="sm:col-span-2">
           <FormError message={error} />
         </div>
-        <Field label="Name" required className="sm:col-span-2" error={fieldErrors.name}>
+        <Field label={t('agencyForm.name')} required className="sm:col-span-2" error={fieldErrors.name}>
           <Input {...bind('name')} required />
         </Field>
-        <Field label="Tax ID" hint="CNPJ or equivalent" error={fieldErrors.tax_id}>
+        <Field label={t('agencyForm.taxId')} hint={t('agencyForm.taxIdHint')} error={fieldErrors.tax_id}>
           <Input {...bind('tax_id')} />
         </Field>
-        <Field label="Default fee (%)" error={fieldErrors.default_fee_percent}>
+        <Field label={t('agencyForm.defaultFee')} error={fieldErrors.default_fee_percent}>
           <Input {...bind('default_fee_percent')} type="number" min="0" max="100" step="0.1" inputMode="decimal" />
         </Field>
-        <Field label="Contact name" error={fieldErrors.contact_name}>
+        <Field label={t('agencyForm.contactName')} error={fieldErrors.contact_name}>
           <Input {...bind('contact_name')} />
         </Field>
-        <Field label="Phone" error={fieldErrors.phone}>
+        <Field label={t('common.phone')} error={fieldErrors.phone}>
           <Input {...bind('phone')} type="tel" />
         </Field>
-        <Field label="Email" className="sm:col-span-2" error={fieldErrors.email}>
+        <Field label={t('common.email')} className="sm:col-span-2" error={fieldErrors.email}>
           <Input {...bind('email')} type="email" />
         </Field>
-        <Field label="Notes" className="sm:col-span-2" error={fieldErrors.notes}>
+        <Field label={t('common.notes')} className="sm:col-span-2" error={fieldErrors.notes}>
           <Textarea {...bind('notes')} />
         </Field>
       </form>
@@ -94,6 +96,7 @@ function AgencyFormModal({ agency, onClose, onSaved }: { agency?: Agency; onClos
 }
 
 export default function AgenciesPage() {
+  const { t } = useI18n();
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const { data, error, loading, reload } = useApi<Agency[]>(`/agencies${qs({ q })}`);
@@ -102,19 +105,20 @@ export default function AgenciesPage() {
 
   const remove = async (a: Agency) => {
     const ok = await confirm({
-      title: 'Delete agency?',
+      title: t('agencies.deleteTitle'),
       message: (
         <>
-          <strong>{a.name}</strong> will be permanently deleted. Agencies linked to leases cannot be deleted.
+          <strong>{a.name}</strong>
+          {t('agencies.deleteMessageSuffix')}
         </>
       ),
-      confirmLabel: 'Delete',
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.del(`/agencies/${a.id}`);
-      toast('Agency deleted');
+      toast(t('agencies.deleted'));
       void reload();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -124,31 +128,31 @@ export default function AgenciesPage() {
   return (
     <>
       <PageHeader
-        title="Agencies"
-        subtitle="Real estate agencies managing your rentals"
+        title={t('agencies.title')}
+        subtitle={t('agencies.subtitle')}
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setForm({})}>
-            New agency
+            {t('agencies.new')}
           </Button>
         }
       />
       <div className="mb-5">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search name, contact, tax ID…" />
+        <SearchInput value={search} onChange={setSearch} placeholder={t('agencies.searchPlaceholder')} />
       </div>
       <Card padded={false}>
         {error && <ErrorBlock message={error} onRetry={reload} />}
         {loading && !data ? (
           <LoadingBlock />
         ) : data?.length === 0 ? (
-          <EmptyState icon={<Handshake className="size-5" />} title="No agencies found" />
+          <EmptyState icon={<Handshake className="size-5" />} title={t('agencies.empty')} />
         ) : (
           <Table>
             <thead className="bg-slate-50">
               <tr>
-                <Th>Agency</Th>
-                <Th>Contact</Th>
-                <Th className="text-right">Fee</Th>
-                <Th>Leases</Th>
+                <Th>{t('agencies.singular')}</Th>
+                <Th>{t('common.contact')}</Th>
+                <Th className="text-right">{t('agencies.col.fee')}</Th>
+                <Th>{t('agencies.col.leases')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -179,16 +183,18 @@ export default function AgenciesPage() {
                   </Td>
                   <Td className="text-right tabular-nums">{a.default_fee_percent != null ? `${a.default_fee_percent}%` : '—'}</Td>
                   <Td>
-                    <Badge tone={a.active_leases_count ? 'green' : 'gray'}>{a.active_leases_count} active</Badge>
+                    <Badge tone={a.active_leases_count ? 'green' : 'gray'}>
+                      {t('agencies.activeCount', { count: a.active_leases_count })}
+                    </Badge>
                     {a.leases_count > a.active_leases_count && (
-                      <span className="ml-1.5 text-xs text-slate-500">{a.leases_count} total</span>
+                      <span className="ml-1.5 text-xs text-slate-500">{t('agencies.totalCount', { count: a.leases_count })}</span>
                     )}
                   </Td>
                   <Td className="whitespace-nowrap text-right">
-                    <IconButton label="Edit" onClick={() => setForm({ agency: a })}>
+                    <IconButton label={t('common.edit')} onClick={() => setForm({ agency: a })}>
                       <Pencil className="size-4" />
                     </IconButton>
-                    <IconButton label="Delete" tone="danger" onClick={() => void remove(a)}>
+                    <IconButton label={t('common.delete')} tone="danger" onClick={() => void remove(a)}>
                       <Trash2 className="size-4" />
                     </IconButton>
                   </Td>
@@ -204,7 +210,7 @@ export default function AgenciesPage() {
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
-            toast('Agency saved');
+            toast(t('agencies.saved'));
             void reload();
           }}
         />

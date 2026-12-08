@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import { useI18n } from './i18n';
 
 /** Fetches `path` (re-fetching when it changes). Pass null to skip. */
 export function useApi<T>(path: string | null) {
@@ -54,6 +55,7 @@ export function useFormState<T extends Record<string, string>>(initial: T) {
 
 /** Wraps an async submit with saving / error / per-field error state. */
 export function useSubmit() {
+  const { t } = useI18n();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -66,12 +68,12 @@ export function useSubmit() {
       await fn();
     } catch (e) {
       const err = e as { message?: string; details?: Record<string, string> };
-      setError(err.message ?? 'Something went wrong');
+      setError(err.message ?? t('common.somethingWentWrong'));
       if (err.details && typeof err.details === 'object') setFieldErrors(err.details);
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [t]);
 
   return { saving, error, fieldErrors, run, setError };
 }

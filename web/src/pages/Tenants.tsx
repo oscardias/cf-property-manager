@@ -27,9 +27,11 @@ import {
 } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useApi, useDebounced, useFormState, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Lease, Tenant } from '../types';
 
 function TenantFormModal({ tenant, onClose, onSaved }: { tenant?: Tenant; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
   const { values, bind } = useFormState({
     full_name: tenant?.full_name ?? '',
     document_id: tenant?.document_id ?? '',
@@ -53,15 +55,15 @@ function TenantFormModal({ tenant, onClose, onSaved }: { tenant?: Tenant; onClos
     <Modal
       open
       onClose={onClose}
-      title={tenant ? 'Edit tenant' : 'New tenant'}
+      title={tenant ? t('tenantForm.editTitle') : t('tenantForm.newTitle')}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="tenant-form" loading={saving}>
-            Save
+            {t('common.save')}
           </Button>
         </>
       }
@@ -70,22 +72,22 @@ function TenantFormModal({ tenant, onClose, onSaved }: { tenant?: Tenant; onClos
         <div className="sm:col-span-2">
           <FormError message={error} />
         </div>
-        <Field label="Full name" required className="sm:col-span-2" error={fieldErrors.full_name}>
+        <Field label={t('tenantForm.fullName')} required className="sm:col-span-2" error={fieldErrors.full_name}>
           <Input {...bind('full_name')} required />
         </Field>
-        <Field label="Document ID" hint="CPF / CNPJ / passport" error={fieldErrors.document_id}>
+        <Field label={t('tenantForm.documentId')} hint={t('tenantForm.documentIdHint')} error={fieldErrors.document_id}>
           <Input {...bind('document_id')} />
         </Field>
-        <Field label="Phone" error={fieldErrors.phone}>
+        <Field label={t('common.phone')} error={fieldErrors.phone}>
           <Input {...bind('phone')} type="tel" />
         </Field>
-        <Field label="Email" className="sm:col-span-2" error={fieldErrors.email}>
+        <Field label={t('common.email')} className="sm:col-span-2" error={fieldErrors.email}>
           <Input {...bind('email')} type="email" />
         </Field>
-        <Field label="Emergency contact" className="sm:col-span-2" error={fieldErrors.emergency_contact}>
-          <Input {...bind('emergency_contact')} placeholder="Name, relationship, phone" />
+        <Field label={t('tenantForm.emergencyContact')} className="sm:col-span-2" error={fieldErrors.emergency_contact}>
+          <Input {...bind('emergency_contact')} placeholder={t('tenantForm.emergencyContactPlaceholder')} />
         </Field>
-        <Field label="Notes" className="sm:col-span-2" error={fieldErrors.notes}>
+        <Field label={t('common.notes')} className="sm:col-span-2" error={fieldErrors.notes}>
           <Textarea {...bind('notes')} />
         </Field>
       </form>
@@ -94,13 +96,14 @@ function TenantFormModal({ tenant, onClose, onSaved }: { tenant?: Tenant; onClos
 }
 
 function TenantDetailModal({ tenantId, onClose, onEdit }: { tenantId: number; onClose: () => void; onEdit: (t: Tenant) => void }) {
+  const { t: tr } = useI18n();
   const tenant = useApi<Tenant>(`/tenants/${tenantId}`);
   const leases = useApi<Lease[]>(`/leases${qs({ tenant_id: tenantId })}`);
   const [tab, setTab] = useState<'leases' | 'documents'>('leases');
   const t = tenant.data;
 
   return (
-    <Modal open onClose={onClose} title={t?.full_name ?? 'Tenant'} size="xl">
+    <Modal open onClose={onClose} title={t?.full_name ?? tr('tenants.singular')} size="xl">
       {tenant.error && <ErrorBlock message={tenant.error} />}
       {!t ? (
         <LoadingBlock />
@@ -108,16 +111,16 @@ function TenantDetailModal({ tenantId, onClose, onEdit }: { tenantId: number; on
         <div className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <dl className="grid flex-1 gap-4 sm:grid-cols-3">
-              <DetailItem label="Document ID">{t.document_id}</DetailItem>
-              <DetailItem label="Email">{t.email && <a href={`mailto:${t.email}`} className="text-indigo-600">{t.email}</a>}</DetailItem>
-              <DetailItem label="Phone">{t.phone}</DetailItem>
-              <DetailItem label="Emergency contact">{t.emergency_contact}</DetailItem>
+              <DetailItem label={tr('tenantForm.documentId')}>{t.document_id}</DetailItem>
+              <DetailItem label={tr('common.email')}>{t.email && <a href={`mailto:${t.email}`} className="text-indigo-600">{t.email}</a>}</DetailItem>
+              <DetailItem label={tr('common.phone')}>{t.phone}</DetailItem>
+              <DetailItem label={tr('tenantForm.emergencyContact')}>{t.emergency_contact}</DetailItem>
               <div className="sm:col-span-2">
-                <DetailItem label="Notes">{t.notes && <span className="whitespace-pre-wrap">{t.notes}</span>}</DetailItem>
+                <DetailItem label={tr('common.notes')}>{t.notes && <span className="whitespace-pre-wrap">{t.notes}</span>}</DetailItem>
               </div>
             </dl>
             <Button variant="secondary" size="sm" icon={<Pencil className="size-3.5" />} onClick={() => onEdit(t)}>
-              Edit
+              {tr('common.edit')}
             </Button>
           </div>
           <div>
@@ -125,8 +128,8 @@ function TenantDetailModal({ tenantId, onClose, onEdit }: { tenantId: number; on
               active={tab}
               onChange={setTab}
               tabs={[
-                { id: 'leases', label: 'Leases', count: leases.data?.length },
-                { id: 'documents', label: 'Documents', count: t.documents_count },
+                { id: 'leases', label: tr('tenants.col.leases'), count: leases.data?.length },
+                { id: 'documents', label: tr('tenants.col.documents'), count: t.documents_count },
               ]}
             />
             <div className="mt-4">
@@ -134,7 +137,7 @@ function TenantDetailModal({ tenantId, onClose, onEdit }: { tenantId: number; on
                 (!leases.data ? (
                   <LoadingBlock />
                 ) : leases.data.length === 0 ? (
-                  <EmptyState title="No leases for this tenant" />
+                  <EmptyState title={tr('tenants.noLeases')} />
                 ) : (
                   <div className="overflow-hidden rounded-lg border border-slate-200">
                     <LeasesTable leases={leases.data} hide={['tenant']} />
@@ -150,6 +153,7 @@ function TenantDetailModal({ tenantId, onClose, onEdit }: { tenantId: number; on
 }
 
 export default function TenantsPage() {
+  const { t: tr } = useI18n();
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const { data, error, loading, reload } = useApi<Tenant[]>(`/tenants${qs({ q })}`);
@@ -161,19 +165,20 @@ export default function TenantsPage() {
 
   const remove = async (t: Tenant) => {
     const ok = await confirm({
-      title: 'Delete tenant?',
+      title: tr('tenants.deleteTitle'),
       message: (
         <>
-          <strong>{t.full_name}</strong> will be permanently deleted. Tenants with leases cannot be deleted.
+          <strong>{t.full_name}</strong>
+          {tr('tenants.deleteMessageSuffix')}
         </>
       ),
-      confirmLabel: 'Delete',
+      confirmLabel: tr('common.delete'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.del(`/tenants/${t.id}`);
-      toast('Tenant deleted');
+      toast(tr('tenants.deleted'));
       void reload();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -183,30 +188,30 @@ export default function TenantsPage() {
   return (
     <>
       <PageHeader
-        title="Tenants"
+        title={tr('tenants.title')}
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setForm({})}>
-            New tenant
+            {tr('tenants.new')}
           </Button>
         }
       />
       <div className="mb-5">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search name, email, document…" />
+        <SearchInput value={search} onChange={setSearch} placeholder={tr('tenants.searchPlaceholder')} />
       </div>
       <Card padded={false}>
         {error && <ErrorBlock message={error} onRetry={reload} />}
         {loading && !data ? (
           <LoadingBlock />
         ) : data?.length === 0 ? (
-          <EmptyState icon={<Users className="size-5" />} title="No tenants found" />
+          <EmptyState icon={<Users className="size-5" />} title={tr('tenants.empty')} />
         ) : (
           <Table>
             <thead className="bg-slate-50">
               <tr>
-                <Th>Tenant</Th>
-                <Th>Contact</Th>
-                <Th>Leases</Th>
-                <Th>Documents</Th>
+                <Th>{tr('tenants.singular')}</Th>
+                <Th>{tr('common.contact')}</Th>
+                <Th>{tr('tenants.col.leases')}</Th>
+                <Th>{tr('tenants.col.documents')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -241,15 +246,17 @@ export default function TenantsPage() {
                     </div>
                   </Td>
                   <Td>
-                    <Badge tone={t.active_leases_count ? 'green' : 'gray'}>{t.active_leases_count} active</Badge>
+                    <Badge tone={t.active_leases_count ? 'green' : 'gray'}>
+                      {tr('tenants.activeCount', { count: t.active_leases_count })}
+                    </Badge>
                   </Td>
                   <Td className="tabular-nums">{t.documents_count}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <span onClick={(e) => e.stopPropagation()}>
-                      <IconButton label="Edit" onClick={() => setForm({ tenant: t })}>
+                      <IconButton label={tr('common.edit')} onClick={() => setForm({ tenant: t })}>
                         <Pencil className="size-4" />
                       </IconButton>
-                      <IconButton label="Delete" tone="danger" onClick={() => void remove(t)}>
+                      <IconButton label={tr('common.delete')} tone="danger" onClick={() => void remove(t)}>
                         <Trash2 className="size-4" />
                       </IconButton>
                     </span>
@@ -270,7 +277,7 @@ export default function TenantsPage() {
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
-            toast('Tenant saved');
+            toast(tr('tenants.saved'));
             void reload();
           }}
         />

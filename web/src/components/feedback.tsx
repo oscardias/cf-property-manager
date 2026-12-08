@@ -1,5 +1,6 @@
 import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../lib/i18n';
 import { Button, Modal, cx } from './ui';
 
 interface Toast {
@@ -23,6 +24,7 @@ interface FeedbackCtx {
 const Ctx = createContext<FeedbackCtx | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pending, setPending] = useState<ConfirmOptions | null>(null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
@@ -57,10 +59,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => close(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button variant={pending?.danger ? 'danger' : 'primary'} onClick={() => close(true)} autoFocus>
-              {pending?.confirmLabel ?? 'Confirm'}
+              {pending?.confirmLabel ?? t('common.confirm')}
             </Button>
           </>
         }
@@ -68,21 +70,21 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         <div className="text-sm text-slate-600">{pending?.message}</div>
       </Modal>
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end sm:pr-6">
-        {toasts.map((t) => (
+        {toasts.map((item) => (
           <div
-            key={t.id}
+            key={item.id}
             className={cx(
               'pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-lg px-4 py-3 text-sm shadow-lg ring-1',
-              t.kind === 'success' ? 'bg-white text-slate-800 ring-slate-200' : 'bg-red-50 text-red-800 ring-red-200',
+              item.kind === 'success' ? 'bg-white text-slate-800 ring-slate-200' : 'bg-red-50 text-red-800 ring-red-200',
             )}
           >
-            {t.kind === 'success' ? (
+            {item.kind === 'success' ? (
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-600" />
             ) : (
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             )}
-            <span className="flex-1">{t.message}</span>
-            <button type="button" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} aria-label="Dismiss">
+            <span className="flex-1">{item.message}</span>
+            <button type="button" onClick={() => setToasts((x) => x.filter((y) => y.id !== item.id))} aria-label={t('common.dismiss')}>
               <X className="size-4 opacity-60" />
             </button>
           </div>

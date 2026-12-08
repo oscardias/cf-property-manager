@@ -26,18 +26,9 @@ import {
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, downloadUrl, qs } from '../lib/api';
-import {
-  CHANNEL,
-  DIRECTION,
-  THREAD_TYPE,
-  formatBytes,
-  formatDate,
-  formatDateTime,
-  formatRelative,
-  formatTime,
-  nowLocalInput,
-} from '../lib/format';
+import { formatBytes, nowLocalInput, useFormat } from '../lib/format';
 import { useApi, useDebounced, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { Agency, Channel, Direction, Lease, Message, Property, Tenant, Thread, ThreadType } from '../types';
 import { FileIcon, uploadDocument } from './DocumentsPanel';
 import { useFeedback } from './feedback';
@@ -69,14 +60,17 @@ export const CHANNEL_ICON: Record<Channel, LucideIcon> = {
 };
 
 export function ThreadTypeBadge({ type }: { type: ThreadType }) {
-  return <Badge tone={THREAD_TYPE[type].tone}>{THREAD_TYPE[type].label}</Badge>;
+  const fmt = useFormat();
+  const info = fmt.threadType(type);
+  return <Badge tone={info.tone}>{info.label}</Badge>;
 }
 
 function ChannelBadge({ channel }: { channel: Channel }) {
+  const fmt = useFormat();
   const Icon = CHANNEL_ICON[channel];
   return (
     <Badge tone={channel === 'whatsapp' ? 'green' : channel === 'email' ? 'blue' : channel === 'phone' ? 'violet' : 'gray'} icon={<Icon className="size-3" />}>
-      {CHANNEL[channel]}
+      {fmt.channel(channel)}
     </Badge>
   );
 }
@@ -90,6 +84,8 @@ function threadContext(t: Thread): string {
 // ---------------------------------------------------------------------------
 
 export function ThreadListItem({ thread, active, onClick }: { thread: Thread; active?: boolean; onClick?: () => void }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   return (
     <button
       type="button"
@@ -103,13 +99,13 @@ export function ThreadListItem({ thread, active, onClick }: { thread: Thread; ac
         <span className={cx('line-clamp-1 text-sm font-medium', active ? 'text-indigo-900' : 'text-slate-900')}>
           {thread.title}
         </span>
-        <span className="shrink-0 text-xs text-slate-400">{formatRelative(thread.updated_at)}</span>
+        <span className="shrink-0 text-xs text-slate-400">{fmt.formatRelative(thread.updated_at)}</span>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <ThreadTypeBadge type={thread.type} />
         {thread.status === 'resolved' && (
           <Badge tone="gray" icon={<CheckCircle2 className="size-3" />}>
-            Resolved
+            {t('threads.status.resolved')}
           </Badge>
         )}
         <span className="truncate text-xs text-slate-500">{threadContext(thread)}</span>
@@ -134,6 +130,8 @@ function NewThreadModal({
   onClose: () => void;
   onCreated: (t: Thread) => void;
 }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [title, setTitle] = useState('');
   const [type, setType] = useState<ThreadType>(defaults.type ?? 'internal');
   const [propertyId, setPropertyId] = useState(defaults.property_id ? String(defaults.property_id) : '');
@@ -175,14 +173,14 @@ function NewThreadModal({
     <Modal
       open
       onClose={onClose}
-      title="New thread"
+      title={t('threads.newModal.title')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="thread-form" loading={saving}>
-            Create
+            {t('common.create')}
           </Button>
         </>
       }
@@ -190,27 +188,35 @@ function NewThreadModal({
       <form id="thread-form" onSubmit={submit} className="space-y-4">
         <FormError message={error} />
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-slate-700">Type</span>
+          <span className="mb-1.5 block text-sm font-medium text-slate-700">{t('threads.newModal.type')}</span>
           <Segmented
             value={type}
             onChange={setType}
             options={[
-              { id: 'internal', label: 'Internal chat' },
-              { id: 'tenant_log', label: 'Tenant log' },
-              { id: 'agency_log', label: 'Agency log' },
+              { id: 'internal', label: t('threads.newModal.internalLabel') },
+              { id: 'tenant_log', label: t('threads.newModal.tenantLogLabel') },
+              { id: 'agency_log', label: t('threads.newModal.agencyLogLabel') },
             ]}
           />
           <p className="mt-1.5 text-xs text-slate-500">
             {type === 'internal'
-              ? 'A private discussion among family members.'
-              : `A record of conversations with ${type === 'tenant_log' ? 'a tenant' : 'an agency'} (WhatsApp, email, calls…).`}
+              ? t('threads.newModal.internalHint')
+              : type === 'tenant_log'
+                ? t('threads.newModal.tenantLogHint')
+                : t('threads.newModal.agencyLogHint')}
           </p>
         </div>
-        <Field label="Title" required error={fieldErrors.title}>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus placeholder="e.g. Roof leak repair" />
+        <Field label={t('threads.newModal.fieldTitle')} required error={fieldErrors.title}>
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            autoFocus
+            placeholder={t('threads.newModal.titlePlaceholder')}
+          />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Property">
+          <Field label={t('leases.col.property')}>
             <Select
               value={propertyId}
               onChange={(e) => {
@@ -218,7 +224,7 @@ function NewThreadModal({
                 setLeaseId('');
               }}
             >
-              <option value="">None</option>
+              <option value="">{t('common.none')}</option>
               {properties.data?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nickname}
@@ -226,29 +232,29 @@ function NewThreadModal({
               ))}
             </Select>
           </Field>
-          <Field label="Lease">
+          <Field label={t('threads.newModal.lease')}>
             <Select value={leaseId} onChange={(e) => pickLease(e.target.value)} disabled={!propertyId}>
-              <option value="">None</option>
+              <option value="">{t('common.none')}</option>
               {leases.data?.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.tenant_name} · {formatDate(l.start_date)} ({l.status})
+                  {l.tenant_name} · {fmt.formatDate(l.start_date)} ({fmt.leaseStatus(l.status).label})
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Tenant">
+          <Field label={t('leases.col.tenant')}>
             <Select value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-              <option value="">None</option>
-              {tenants.data?.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.full_name}
+              <option value="">{t('common.none')}</option>
+              {tenants.data?.map((tn) => (
+                <option key={tn.id} value={tn.id}>
+                  {tn.full_name}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Agency">
+          <Field label={t('leases.col.agency')}>
             <Select value={agencyId} onChange={(e) => setAgencyId(e.target.value)}>
-              <option value="">None</option>
+              <option value="">{t('common.none')}</option>
               {agencies.data?.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -267,7 +273,9 @@ function NewThreadModal({
 // ---------------------------------------------------------------------------
 
 function MessageItem({ m }: { m: Message }) {
-  const author = m.author_name ?? m.author_email ?? 'Unknown';
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const author = m.author_name ?? m.author_email ?? t('common.unknown');
   const loggedLater = Math.abs(new Date(m.created_at).getTime() - new Date(m.occurred_at).getTime()) > 10 * 60 * 1000;
 
   const attachment = m.attachment_document_id && (
@@ -283,8 +291,12 @@ function MessageItem({ m }: { m: Message }) {
 
   const meta = (
     <div className="mt-1.5 text-[11px] text-slate-400">
-      {formatTime(m.occurred_at)}
-      {m.direction === 'internal' ? ` · ${author}` : loggedLater ? ` · logged by ${author} on ${formatDateTime(m.created_at)}` : ` · logged by ${author}`}
+      {fmt.formatTime(m.occurred_at)}
+      {m.direction === 'internal'
+        ? ` · ${author}`
+        : loggedLater
+          ? ` · ${t('threads.message.loggedByOn', { author, date: fmt.formatDateTime(m.created_at) })}`
+          : ` · ${t('threads.message.loggedBy', { author })}`}
     </div>
   );
 
@@ -297,7 +309,7 @@ function MessageItem({ m }: { m: Message }) {
         <div className="min-w-0 max-w-2xl flex-1">
           <div className="flex items-center gap-2 text-xs">
             <span className="font-semibold text-slate-800">{author}</span>
-            <span className="text-amber-700">{DIRECTION.internal}</span>
+            <span className="text-amber-700">{fmt.direction('internal')}</span>
           </div>
           <div className="mt-1 rounded-lg rounded-tl-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-slate-800">
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -317,12 +329,13 @@ function MessageItem({ m }: { m: Message }) {
         <div className={cx('flex flex-wrap items-center gap-1.5 text-xs', outbound && 'justify-end')}>
           <span className={cx('inline-flex items-center gap-0.5 font-semibold', outbound ? 'text-indigo-700' : 'text-emerald-700')}>
             <DirIcon className="size-3.5" />
-            {DIRECTION[m.direction]}
+            {fmt.direction(m.direction)}
           </span>
           <ChannelBadge channel={m.channel} />
           {m.external_contact_name && (
             <span className="text-slate-500">
-              {outbound ? 'to' : 'from'} <span className="font-medium text-slate-700">{m.external_contact_name}</span>
+              {outbound ? t('threads.message.to') : t('threads.message.from')}{' '}
+              <span className="font-medium text-slate-700">{m.external_contact_name}</span>
             </span>
           )}
         </div>
@@ -344,6 +357,7 @@ function MessageItem({ m }: { m: Message }) {
 }
 
 function Timeline({ messages }: { messages: Message[] }) {
+  const fmt = useFormat();
   let lastDay = '';
   return (
     <div className="space-y-4">
@@ -356,14 +370,7 @@ function Timeline({ messages }: { messages: Message[] }) {
             {showDay && (
               <div className="flex items-center gap-3 py-1">
                 <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-medium text-slate-500">
-                  {new Date(m.occurred_at).toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })}
-                </span>
+                <span className="text-xs font-medium text-slate-500">{fmt.formatDayHeading(m.occurred_at)}</span>
                 <div className="h-px flex-1 bg-slate-200" />
               </div>
             )}
@@ -380,6 +387,8 @@ function Timeline({ messages }: { messages: Message[] }) {
 // ---------------------------------------------------------------------------
 
 function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [mode, setMode] = useState<'note' | 'log'>(thread.type === 'internal' ? 'note' : 'log');
   const [direction, setDirection] = useState<Exclude<Direction, 'internal'>>('inbound');
   const [channel, setChannel] = useState<Channel>('whatsapp');
@@ -391,7 +400,7 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
   const { saving, error, run, setError } = useSubmit();
 
   const submit = () => {
-    if (!body.trim() && !file) return setError('Write a message or attach a file');
+    if (!body.trim() && !file) return setError(t('threads.composer.errorEmpty'));
     void run(async () => {
       let attachmentId: number | null = null;
       if (file) {
@@ -429,8 +438,8 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
           value={mode}
           onChange={setMode}
           options={[
-            { id: 'note', label: 'Internal note' },
-            { id: 'log', label: 'Log external conversation' },
+            { id: 'note', label: t('threads.composer.modeNote') },
+            { id: 'log', label: t('threads.composer.modeLog') },
           ]}
         />
       </div>
@@ -440,25 +449,30 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
             value={direction}
             onChange={setDirection}
             options={[
-              { id: 'inbound', label: '↙ Inbound' },
-              { id: 'outbound', label: '↗ Outbound' },
+              { id: 'inbound', label: t('threads.composer.inbound') },
+              { id: 'outbound', label: t('threads.composer.outbound') },
             ]}
           />
-          <Select value={channel} onChange={(e) => setChannel(e.target.value as Channel)} aria-label="Channel">
+          <Select value={channel} onChange={(e) => setChannel(e.target.value as Channel)} aria-label={t('threads.composer.channelAria')}>
             {(['whatsapp', 'email', 'phone', 'in_person', 'platform'] as Channel[]).map((c) => (
               <option key={c} value={c}>
-                {CHANNEL[c]}
+                {fmt.channel(c)}
               </option>
             ))}
           </Select>
-          <Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact name" aria-label="Contact name" />
+          <Input
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder={t('threads.composer.contactPlaceholder')}
+            aria-label={t('threads.composer.contactPlaceholder')}
+          />
           <Input
             type="datetime-local"
             value={occurredAt}
             max={nowLocalInput()}
             onChange={(e) => setOccurredAt(e.target.value)}
-            aria-label="When it happened"
-            title="When it happened (backdate past conversations)"
+            aria-label={t('threads.composer.whenAria')}
+            title={t('threads.composer.whenTitle')}
           />
         </div>
       )}
@@ -467,7 +481,7 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
         value={body}
         onChange={(e) => setBody(e.target.value)}
         rows={3}
-        placeholder={mode === 'note' ? 'Write an internal note…' : 'Summarize or paste the conversation…'}
+        placeholder={mode === 'note' ? t('threads.composer.notePlaceholder') : t('threads.composer.logPlaceholder')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
@@ -480,7 +494,7 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
           <>
             <input ref={fileRef} type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             <Button variant="ghost" size="sm" icon={<Paperclip className="size-4" />} onClick={() => fileRef.current?.click()}>
-              Attach
+              {t('threads.composer.attach')}
             </Button>
             {file && (
               <span className="flex min-w-0 items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs text-slate-700">
@@ -491,7 +505,7 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
                     setFile(null);
                     if (fileRef.current) fileRef.current.value = '';
                   }}
-                  aria-label="Remove attachment"
+                  aria-label={t('threads.composer.removeAttachment')}
                 >
                   <X className="size-3" />
                 </button>
@@ -499,11 +513,11 @@ function Composer({ thread, onPosted }: { thread: Thread; onPosted: () => void }
             )}
           </>
         ) : (
-          <span className="text-xs text-slate-400">Link a property to this thread to attach files.</span>
+          <span className="text-xs text-slate-400">{t('threads.composer.linkPropertyHint')}</span>
         )}
-        <span className="ml-auto hidden text-xs text-slate-400 sm:inline">Ctrl+Enter to send</span>
+        <span className="ml-auto hidden text-xs text-slate-400 sm:inline">{t('threads.composer.shortcutHint')}</span>
         <Button size="sm" onClick={submit} loading={saving} icon={<Send className="size-4" />}>
-          {mode === 'note' ? 'Post' : 'Log'}
+          {mode === 'note' ? t('threads.composer.post') : t('threads.composer.log')}
         </Button>
       </div>
     </div>
@@ -525,6 +539,7 @@ export function ThreadView({
   onDeleted: () => void;
   onBack?: () => void;
 }) {
+  const { t: tr } = useI18n();
   const thread = useApi<Thread>(`/threads/${threadId}`);
   const messages = useApi<Message[]>(`/threads/${threadId}/messages`);
   const [editing, setEditing] = useState(false);
@@ -553,15 +568,15 @@ export function ThreadView({
 
   const remove = async () => {
     const ok = await confirm({
-      title: 'Delete thread?',
-      message: 'All messages in this thread will be deleted. Attached documents are kept.',
-      confirmLabel: 'Delete',
+      title: tr('threads.deleteTitle'),
+      message: tr('threads.deleteMessage'),
+      confirmLabel: tr('common.delete'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.del(`/threads/${t.id}`);
-      toast('Thread deleted');
+      toast(tr('threads.deleted'));
       onDeleted();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -573,7 +588,7 @@ export function ThreadView({
       <div className="border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex items-start gap-2">
           {onBack && (
-            <IconButton label="Back" onClick={onBack} className="-ml-2 lg:hidden">
+            <IconButton label={tr('common.back')} onClick={onBack} className="-ml-2 lg:hidden">
               <ArrowLeft className="size-4" />
             </IconButton>
           )}
@@ -587,10 +602,10 @@ export function ThreadView({
                 }}
               >
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-                <IconButton label="Save" type="submit">
+                <IconButton label={tr('common.save')} type="submit">
                   <Check className="size-4" />
                 </IconButton>
-                <IconButton label="Cancel" onClick={() => setEditing(false)}>
+                <IconButton label={tr('common.cancel')} onClick={() => setEditing(false)}>
                   <X className="size-4" />
                 </IconButton>
               </form>
@@ -599,7 +614,7 @@ export function ThreadView({
             )}
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
               <ThreadTypeBadge type={t.type} />
-              {t.status === 'resolved' && <Badge icon={<CheckCircle2 className="size-3" />}>Resolved</Badge>}
+              {t.status === 'resolved' && <Badge icon={<CheckCircle2 className="size-3" />}>{tr('threads.status.resolved')}</Badge>}
               {t.property_nickname && (
                 <Link to={`/properties/${t.property_id}`} className="inline-flex items-center gap-1 hover:text-indigo-600">
                   <Building2 className="size-3.5" />
@@ -628,10 +643,10 @@ export function ThreadView({
                 icon={t.status === 'open' ? <CheckCircle2 className="size-3.5" /> : <RotateCcw className="size-3.5" />}
                 onClick={() => void patch({ status: t.status === 'open' ? 'resolved' : 'open' })}
               >
-                <span className="hidden sm:inline">{t.status === 'open' ? 'Resolve' : 'Reopen'}</span>
+                <span className="hidden sm:inline">{t.status === 'open' ? tr('threads.resolve') : tr('threads.reopen')}</span>
               </Button>
               <IconButton
-                label="Rename"
+                label={tr('threads.rename')}
                 onClick={() => {
                   setTitle(t.title);
                   setEditing(true);
@@ -639,7 +654,7 @@ export function ThreadView({
               >
                 <Pencil className="size-4" />
               </IconButton>
-              <IconButton label="Delete thread" tone="danger" onClick={() => void remove()}>
+              <IconButton label={tr('threads.deleteAction')} tone="danger" onClick={() => void remove()}>
                 <Trash2 className="size-4" />
               </IconButton>
             </div>
@@ -654,8 +669,8 @@ export function ThreadView({
         ) : messages.data.length === 0 ? (
           <EmptyState
             icon={<MessagesSquare className="size-5" />}
-            title="No messages yet"
-            description={t.type === 'internal' ? 'Start the discussion below.' : 'Log the first conversation below.'}
+            title={tr('threads.emptyMessagesTitle')}
+            description={t.type === 'internal' ? tr('threads.emptyMessagesInternal') : tr('threads.emptyMessagesLog')}
           />
         ) : (
           <Timeline messages={messages.data} />
@@ -697,6 +712,7 @@ export default function ThreadsWorkspace({
   onTypeChange?: (t: TypeTab) => void;
   heightClass?: string;
 }) {
+  const { t: tr } = useI18n();
   const [type, setType] = useState<TypeTab>(initialType);
   const [status, setStatus] = useState<'open' | 'resolved' | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -719,10 +735,10 @@ export default function ThreadsWorkspace({
             active={type}
             onChange={changeType}
             tabs={[
-              { id: 'all', label: 'All' },
-              { id: 'internal', label: 'Internal Chat' },
-              { id: 'tenant_log', label: 'Tenant Logs' },
-              { id: 'agency_log', label: 'Agency Logs' },
+              { id: 'all', label: tr('threads.tab.all') },
+              { id: 'internal', label: tr('threads.tab.internal') },
+              { id: 'tenant_log', label: tr('threads.tab.tenantLog') },
+              { id: 'agency_log', label: tr('threads.tab.agencyLog') },
             ]}
           />
         </div>
@@ -731,18 +747,18 @@ export default function ThreadsWorkspace({
         <div className={cx('flex min-h-0 flex-col border-slate-200 lg:border-r', selectedId != null && 'hidden lg:flex')}>
           <div className="space-y-2 border-b border-slate-200 p-3">
             <div className="flex gap-2">
-              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search threads…" />
-              <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)} aria-label="New thread" title="New thread">
-                <span className="hidden sm:inline">New</span>
+              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('threads.searchPlaceholder')} />
+              <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)} aria-label={tr('threads.new')} title={tr('threads.new')}>
+                <span className="hidden sm:inline">{tr('common.new')}</span>
               </Button>
             </div>
             <Segmented
               value={status}
               onChange={setStatus}
               options={[
-                { id: 'all', label: 'All' },
-                { id: 'open', label: 'Open' },
-                { id: 'resolved', label: 'Resolved' },
+                { id: 'all', label: tr('threads.tab.all') },
+                { id: 'open', label: tr('threads.status.open') },
+                { id: 'resolved', label: tr('threads.status.resolved') },
               ]}
             />
           </div>
@@ -751,7 +767,7 @@ export default function ThreadsWorkspace({
             {!list.data ? (
               <LoadingBlock />
             ) : list.data.length === 0 ? (
-              <EmptyState icon={<MessagesSquare className="size-5" />} title="No threads" description="Create one to start a discussion or log a conversation." />
+              <EmptyState icon={<MessagesSquare className="size-5" />} title={tr('threads.emptyListTitle')} description={tr('threads.emptyListDescription')} />
             ) : (
               list.data.map((t) => (
                 <ThreadListItem key={t.id} thread={t} active={t.id === selectedId} onClick={() => onSelect(t.id)} />
@@ -778,7 +794,7 @@ export default function ThreadsWorkspace({
             />
           ) : (
             <div className="flex h-full items-center justify-center bg-slate-50/70">
-              <EmptyState icon={<MessagesSquare className="size-5" />} title="Select a thread" description="Choose a conversation from the list to view its timeline." />
+              <EmptyState icon={<MessagesSquare className="size-5" />} title={tr('threads.selectTitle')} description={tr('threads.selectDescription')} />
             </div>
           )}
         </div>

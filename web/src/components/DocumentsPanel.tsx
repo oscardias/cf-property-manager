@@ -1,8 +1,9 @@
 import { Download, Eye, File, FileImage, FileText, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api, downloadUrl, qs } from '../lib/api';
-import { DOC_CATEGORY, formatBytes, formatDate } from '../lib/format';
+import { DOC_CATEGORIES, formatBytes, useFormat } from '../lib/format';
 import { useApi, useSubmit } from '../lib/hooks';
+import { useI18n } from '../lib/i18n';
 import type { DocumentCategory, DocumentRecord, Lease, Property } from '../types';
 import { useFeedback } from './feedback';
 import {
@@ -52,6 +53,8 @@ export async function uploadDocument(
 }
 
 function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: () => void; onUploaded: () => void }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [files, setFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<DocumentCategory>('other');
   const [propertyId, setPropertyId] = useState(scope.property_id ? String(scope.property_id) : '');
@@ -69,11 +72,11 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
   const addFiles = (list: FileList | null) => list && setFiles((f) => [...f, ...Array.from(list)]);
 
   const submit = () => {
-    if (!files.length) return setError('Choose at least one file');
-    if (!propertyId) return setError('Choose a property');
+    if (!files.length) return setError(t('documents.errorChooseFile'));
+    if (!propertyId) return setError(t('documents.errorChooseProperty'));
     void run(async () => {
       for (const [i, file] of files.entries()) {
-        setProgress(`Uploading ${i + 1} of ${files.length}…`);
+        setProgress(t('documents.uploadingProgress', { current: i + 1, total: files.length }));
         await uploadDocument(file, {
           property_id: Number(propertyId),
           category,
@@ -81,7 +84,7 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
           tenant_id: scope.tenant_id ?? selectedLease?.tenant_id ?? null,
         });
       }
-      toast(files.length === 1 ? 'Document uploaded' : `${files.length} documents uploaded`);
+      toast(files.length === 1 ? t('documents.uploadedOne') : t('documents.uploadedMany', { count: files.length }));
       onUploaded();
     });
   };
@@ -90,15 +93,15 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
     <Modal
       open
       onClose={onClose}
-      title="Upload documents"
+      title={t('documents.uploadTitle')}
       footer={
         <>
           <span className="mr-auto self-center text-xs text-slate-500">{saving && progress}</span>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button onClick={submit} loading={saving} icon={<Upload className="size-4" />}>
-            Upload
+            {t('documents.upload')}
           </Button>
         </>
       }
@@ -122,8 +125,8 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
         )}
       >
         <UploadCloud className="mb-2 size-8 text-slate-400" />
-        <p className="text-sm font-medium text-slate-700">Drop files here or click to browse</p>
-        <p className="mt-1 text-xs text-slate-500">PDF, images, Office documents — up to 50 MB each</p>
+        <p className="text-sm font-medium text-slate-700">{t('documents.dropPrompt')}</p>
+        <p className="mt-1 text-xs text-slate-500">{t('documents.dropHint')}</p>
         <input ref={inputRef} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
       </div>
 
@@ -134,7 +137,7 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
               <FileIcon mime={f.type} />
               <span className="flex-1 truncate">{f.name}</span>
               <span className="text-xs text-slate-500">{formatBytes(f.size)}</span>
-              <IconButton label="Remove" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>
+              <IconButton label={t('common.remove')} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>
                 <X className="size-3.5" />
               </IconButton>
             </li>
@@ -143,17 +146,17 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
       )}
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field label="Category">
+        <Field label={t('documents.col.category')}>
           <Select value={category} onChange={(e) => setCategory(e.target.value as DocumentCategory)}>
-            {Object.entries(DOC_CATEGORY).map(([k, v]) => (
+            {DOC_CATEGORIES.map((k) => (
               <option key={k} value={k}>
-                {v}
+                {fmt.docCategory(k)}
               </option>
             ))}
           </Select>
         </Field>
         {!scope.property_id && (
-          <Field label="Property" required>
+          <Field label={t('documents.col.property')} required>
             <Select
               value={propertyId}
               onChange={(e) => {
@@ -161,7 +164,7 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
                 setLeaseId('');
               }}
             >
-              <option value="">Select…</option>
+              <option value="">{t('common.select')}</option>
               {properties.data?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nickname}
@@ -171,14 +174,14 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
           </Field>
         )}
         {!scope.lease_id && (
-          <Field label="Linked lease" hint="Optional">
+          <Field label={t('documents.linkedLease')} hint={t('common.optional')}>
             <Select value={leaseId} onChange={(e) => setLeaseId(e.target.value)} disabled={!propertyId}>
-              <option value="">None</option>
+              <option value="">{t('common.none')}</option>
               {leases.data
                 ?.filter((l) => !scope.tenant_id || l.tenant_id === scope.tenant_id)
                 .map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.tenant_name} · {formatDate(l.start_date)} ({l.status})
+                    {l.tenant_name} · {fmt.formatDate(l.start_date)} ({fmt.leaseStatus(l.status).label})
                   </option>
                 ))}
             </Select>
@@ -190,6 +193,8 @@ function UploadModal({ scope, onClose, onUploaded }: { scope: Scope; onClose: ()
 }
 
 export default function DocumentsPanel({ scope, showProperty = false }: { scope: Scope; showProperty?: boolean }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
   const [category, setCategory] = useState('');
   const [uploading, setUploading] = useState(false);
   const { data, error, loading, reload } = useApi<DocumentRecord[]>(`/documents${qs({ ...scope, category })}`);
@@ -197,19 +202,20 @@ export default function DocumentsPanel({ scope, showProperty = false }: { scope:
 
   const remove = async (doc: DocumentRecord) => {
     const ok = await confirm({
-      title: 'Delete document?',
+      title: t('documents.deleteTitle'),
       message: (
         <>
-          <strong>{doc.file_name}</strong> will be permanently removed from storage.
+          <strong>{doc.file_name}</strong>
+          {t('documents.deleteMessageSuffix')}
         </>
       ),
-      confirmLabel: 'Delete',
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.del(`/documents/${doc.id}`);
-      toast('Document deleted');
+      toast(t('documents.deleted'));
       void reload();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -220,15 +226,15 @@ export default function DocumentsPanel({ scope, showProperty = false }: { scope:
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto min-w-44">
-          <option value="">All categories</option>
-          {Object.entries(DOC_CATEGORY).map(([k, v]) => (
+          <option value="">{t('documents.allCategories')}</option>
+          {DOC_CATEGORIES.map((k) => (
             <option key={k} value={k}>
-              {v}
+              {fmt.docCategory(k)}
             </option>
           ))}
         </Select>
         <Button icon={<Upload className="size-4" />} onClick={() => setUploading(true)}>
-          Upload
+          {t('documents.upload')}
         </Button>
       </div>
 
@@ -239,8 +245,8 @@ export default function DocumentsPanel({ scope, showProperty = false }: { scope:
         <div className="rounded-lg border border-dashed border-slate-300">
           <EmptyState
             icon={<FileText className="size-5" />}
-            title="No documents yet"
-            description="Upload contracts, deeds, inspection reports and other files."
+            title={t('documents.emptyTitle')}
+            description={t('documents.emptyDescription')}
           />
         </div>
       ) : (
@@ -249,11 +255,11 @@ export default function DocumentsPanel({ scope, showProperty = false }: { scope:
             <Table>
               <thead className="bg-slate-50">
                 <tr>
-                  <Th>File</Th>
-                  <Th>Category</Th>
-                  {showProperty && <Th>Property</Th>}
-                  <Th>Size</Th>
-                  <Th>Uploaded</Th>
+                  <Th>{t('documents.col.file')}</Th>
+                  <Th>{t('documents.col.category')}</Th>
+                  {showProperty && <Th>{t('documents.col.property')}</Th>}
+                  <Th>{t('documents.col.size')}</Th>
+                  <Th>{t('documents.col.uploaded')}</Th>
                   <Th />
                 </tr>
               </thead>
@@ -273,27 +279,29 @@ export default function DocumentsPanel({ scope, showProperty = false }: { scope:
                           {d.file_name}
                         </a>
                       </div>
-                      {d.tenant_name && <div className="ml-6 text-xs text-slate-500">Tenant: {d.tenant_name}</div>}
+                      {d.tenant_name && (
+                        <div className="ml-6 text-xs text-slate-500">{t('documents.tenantPrefix', { name: d.tenant_name })}</div>
+                      )}
                     </Td>
                     <Td>
-                      <Badge>{DOC_CATEGORY[d.category]}</Badge>
+                      <Badge>{fmt.docCategory(d.category)}</Badge>
                     </Td>
                     {showProperty && <Td>{d.property_nickname}</Td>}
                     <Td className="whitespace-nowrap tabular-nums">{formatBytes(d.size_bytes)}</Td>
                     <Td className="whitespace-nowrap">
-                      <div>{formatDate(d.created_at)}</div>
+                      <div>{fmt.formatDate(d.created_at)}</div>
                       <div className="text-xs text-slate-500">{d.uploaded_by_name ?? d.uploaded_by_email ?? ''}</div>
                     </Td>
                     <Td className="whitespace-nowrap text-right">
                       {viewable(d.mime_type) && (
-                        <IconLink label="View" href={downloadUrl(d.id, true)} target="_blank" rel="noreferrer">
+                        <IconLink label={t('documents.view')} href={downloadUrl(d.id, true)} target="_blank" rel="noreferrer">
                           <Eye className="size-4" />
                         </IconLink>
                       )}
-                      <IconLink label="Download" href={downloadUrl(d.id)} download>
+                      <IconLink label={t('documents.download')} href={downloadUrl(d.id)} download>
                         <Download className="size-4" />
                       </IconLink>
-                      <IconButton label="Delete" tone="danger" onClick={() => void remove(d)}>
+                      <IconButton label={t('common.delete')} tone="danger" onClick={() => void remove(d)}>
                         <Trash2 className="size-4" />
                       </IconButton>
                     </Td>
