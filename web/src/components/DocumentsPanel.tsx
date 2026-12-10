@@ -31,7 +31,9 @@ export function FileIcon({ mime, className }: { mime: string | null; className?:
   return <File className={cx(cls, 'text-slate-400')} />;
 }
 
-const viewable = (mime: string) => mime === 'application/pdf' || mime.startsWith('image/') || mime.startsWith('text/');
+/** Must match INLINE_SAFE_TYPES in src/routes/documents.ts; other types are always downloaded. */
+const VIEWABLE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain']);
+const viewable = (mime: string) => VIEWABLE_TYPES.has(mime);
 
 interface Scope {
   property_id?: number;

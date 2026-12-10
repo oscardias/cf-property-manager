@@ -84,7 +84,7 @@ You have to enable R2 once in the dashboard before you can create a bucket. Clou
 
 When both variables are set, the Worker verifies the `Cf-Access-Jwt-Assertion` JWT (RS256 signature against your team's certificates, audience, issuer, expiry) and reads the user's email from it. Requests without a valid token get a `401`.
 
-> **Important:** if these two variables are empty, the Worker trusts the `Cf-Access-Authenticated-User-Email` header as-is. That is only safe when Access protects **every** hostname that reaches the Worker. Always set `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` in production. Never set `DEV_USER_EMAIL` in production; it belongs only in `.dev.vars`.
+> **Important:** if these two variables are empty and `DEV_USER_EMAIL` isn't set either, the Worker refuses every API request with a `500` ("Server authentication is not configured"), so a missing setting fails closed. Never set `DEV_USER_EMAIL` in production: it belongs only in `.dev.vars`, and while it is set (and Access verification is off) the Worker trusts the `Cf-Access-Authenticated-User-Email` header as-is.
 
 ## API overview
 
@@ -100,7 +100,7 @@ All endpoints are under `/api` and return JSON. Money is in integer cents and da
 | `GET/POST /leases`, `…/:id` | `?status=&property_id=&tenant_id=&agency_id=&expiring_within_days=&q=`; includes property, tenant and agency names |
 | `GET /documents` | `?property_id=&lease_id=&tenant_id=&category=` |
 | `POST /documents` | `multipart/form-data`: `file`, `property_id`, optional `lease_id`, `tenant_id`, `category` (max 50 MB) |
-| `GET /documents/:id/download` | Streams from R2 (`?inline=1` to view in the browser) |
+| `GET /documents/:id/download` | Streams from R2 (`?inline=1` to view in the browser; only PDF, PNG, JPEG, GIF, WebP and plain text are shown inline, everything else downloads) |
 | `DELETE /documents/:id` | Removes the file from R2 and the record from D1 |
 | `GET/POST /threads`, `GET/PATCH/DELETE /threads/:id` | `?type=&status=&property_id=&agency_id=&tenant_id=` |
 | `GET/POST /threads/:id/messages` | `direction`, `channel`, `external_contact_name`, `occurred_at` (backdating), `attachment_document_id` |

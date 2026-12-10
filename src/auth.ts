@@ -8,9 +8,17 @@ import type { AppEnv, Env, User } from './types';
  *    When CF_ACCESS_AUD and CF_ACCESS_TEAM_DOMAIN are set, the JWT is verified
  *    (signature, audience, issuer, expiry) and the email is taken from it.
  *  - Local dev: with no Access header, fall back to DEV_USER_EMAIL (.dev.vars).
+ *  - If neither JWT verification nor DEV_USER_EMAIL is configured, every request is refused.
  * Users are auto-provisioned on first request; the very first user becomes admin.
  */
 export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
+  // Fail closed: without JWT verification the email header could be forged by anyone who
+  // reaches the Worker outside Access, so unverified mode is only allowed for local dev.
+  const verifying = !!(c.env.CF_ACCESS_AUD && normalizeTeamDomain(c.env.CF_ACCESS_TEAM_DOMAIN));
+  if (!verifying && !devEmail(c.env)) {
+    console.error('Auth misconfigured: set CF_ACCESS_AUD and CF_ACCESS_TEAM_DOMAIN (or DEV_USER_EMAIL for local dev).');
+    return c.json({ error: 'Server authentication is not configured' }, 500);
+  }
   const email = await resolveEmail(c);
   if (!email) return c.json({ error: 'Unauthorized' }, 401);
   c.set('user', await getOrCreateUser(c.env.DB, email));
@@ -34,6 +42,7 @@ async function resolveEmail(c: Context<AppEnv>): Promise<string | null> {
     return devEmail(env);
   }
 
+  // Unverified mode: only reached when DEV_USER_EMAIL is set (local dev), see authMiddleware.
   if (headerEmail) return headerEmail.trim().toLowerCase();
   return devEmail(env);
 }

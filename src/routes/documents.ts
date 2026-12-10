@@ -23,6 +23,16 @@ const MIME_BY_EXT: Record<string, string> = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
+/** Types that are safe to render in the browser (no script execution). Keep in sync with the frontend. */
+const INLINE_SAFE_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'text/plain',
+]);
+
 export const DOCUMENT_SELECT = `SELECT d.*,
     p.nickname AS property_nickname,
     t.full_name AS tenant_name,
@@ -152,13 +162,18 @@ documents.get('/:id/download', async (c) => {
   const obj = await c.env.BUCKET.get(doc!.r2_key);
   if (!obj) throw new ApiError(404, 'File is missing from storage');
 
-  const inline = c.req.query('inline') === '1';
+  // The stored MIME type comes from the uploader, so only render known-safe types inline.
+  // Anything else (HTML, SVG, …) is forced to download so it can't run script on our origin.
+  const mimeType = doc!.mime_type || 'application/octet-stream';
+  const inline = c.req.query('inline') === '1' && INLINE_SAFE_TYPES.has(mimeType);
   const headers = new Headers();
-  headers.set('Content-Type', doc!.mime_type || 'application/octet-stream');
+  headers.set('Content-Type', mimeType);
   headers.set('Content-Length', String(obj.size));
   headers.set('Content-Disposition', contentDisposition(inline ? 'inline' : 'attachment', doc!.file_name));
   headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
   headers.set('X-Content-Type-Options', 'nosniff');
+  // Defense in depth. Skipped for PDFs because Chrome's PDF viewer won't render under a sandbox CSP.
+  if (mimeType !== 'application/pdf') headers.set('Content-Security-Policy', 'sandbox');
   headers.set('ETag', obj.httpEtag);
   return new Response(obj.body, { headers });
 });
@@ -167,8 +182,14 @@ documents.delete('/:id', async (c) => {
   const id = parseId(c.req.param('id'));
   const doc = await c.env.DB.prepare('SELECT r2_key FROM documents WHERE id = ?').bind(id).first<{ r2_key: string }>();
   if (!doc) notFound('Document');
-  await c.env.BUCKET.delete(doc!.r2_key);
+  // Delete the record first: if the R2 delete then fails we leave an unreferenced object,
+  // rather than a record pointing at a missing file.
   await c.env.DB.prepare('DELETE FROM documents WHERE id = ?').bind(id).run();
+  try {
+    await c.env.BUCKET.delete(doc!.r2_key);
+  } catch (err) {
+    console.error('Failed to delete R2 object', doc!.r2_key, err);
+  }
   return c.json({ ok: true });
 });
 
