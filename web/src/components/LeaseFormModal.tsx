@@ -27,7 +27,7 @@ export default function LeaseFormModal({
     tenant_id: String(lease?.tenant_id ?? defaults?.tenant_id ?? ''),
     agency_id: String(lease?.agency_id ?? defaults?.agency_id ?? ''),
     rent: fromCents(lease?.rent_amount_cents),
-    adjustment_index: lease?.adjustment_index ?? 'IPCA',
+    adjustment_index: lease?.adjustment_index ?? fmt.adjustmentIndexes[0] ?? '',
     start_date: lease?.start_date ?? '',
     end_date: lease?.end_date ?? '',
     renewal_type: (lease?.renewal_type ?? 'automatic') as string,

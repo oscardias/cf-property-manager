@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from './auth';
 import { errorHandler } from './lib/errors';
 import agencies from './routes/agencies';
+import config from './routes/config';
 import dashboard from './routes/dashboard';
 import documents from './routes/documents';
 import leases from './routes/leases';
@@ -19,6 +20,7 @@ api.use('*', async (c, next) => {
 api.use('*', authMiddleware);
 
 api.get('/me', (c) => c.json(c.get('user')));
+api.route('/config', config);
 api.route('/dashboard', dashboard);
 api.route('/properties', properties);
 api.route('/agencies', agencies);

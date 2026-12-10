@@ -1,7 +1,7 @@
 export const en = {
   // App / meta
   'app.title': 'Property Manager',
-  'app.subtitle': 'Family portfolio',
+  'app.subtitle': 'Rental portfolio',
   'app.language': 'Language',
 
   // Auth / error / 404
@@ -154,7 +154,7 @@ export const en = {
   'propertyForm.nicknamePlaceholder': 'e.g. Paulista Apt 1204',
   'propertyForm.address': 'Address',
   'propertyForm.registrationNumber': 'Registration number',
-  'propertyForm.registrationHint': 'Land registry (matrícula) reference',
+  'propertyForm.registrationHint': 'Land registry or title reference',
   'propertyForm.estimatedValue': 'Estimated value',
   'propertyForm.valuationDate': 'Valuation date',
   'propertyForm.errorValueNumber': 'Estimated value must be a number',
@@ -241,7 +241,7 @@ export const en = {
   'tenantForm.newTitle': 'New tenant',
   'tenantForm.fullName': 'Full name',
   'tenantForm.documentId': 'Document ID',
-  'tenantForm.documentIdHint': 'CPF / CNPJ / passport',
+  'tenantForm.documentIdHint': 'Tax ID, national ID or passport',
   'tenantForm.emergencyContact': 'Emergency contact',
   'tenantForm.emergencyContactPlaceholder': 'Name, relationship, phone',
 
@@ -266,7 +266,7 @@ export const en = {
   'agencyForm.newTitle': 'New agency',
   'agencyForm.name': 'Name',
   'agencyForm.taxId': 'Tax ID',
-  'agencyForm.taxIdHint': 'CNPJ or equivalent',
+  'agencyForm.taxIdHint': 'Company registration or tax ID',
   'agencyForm.defaultFee': 'Default fee (%)',
   'agencyForm.contactName': 'Contact name',
 
@@ -326,7 +326,7 @@ export const en = {
   'threads.newModal.internalLabel': 'Internal chat',
   'threads.newModal.tenantLogLabel': 'Tenant log',
   'threads.newModal.agencyLogLabel': 'Agency log',
-  'threads.newModal.internalHint': 'A private discussion among family members.',
+  'threads.newModal.internalHint': 'A private discussion among team members.',
   'threads.newModal.tenantLogHint': 'A record of conversations with a tenant (WhatsApp, email, calls…).',
   'threads.newModal.agencyLogHint': 'A record of conversations with an agency (WhatsApp, email, calls…).',
   'threads.newModal.fieldTitle': 'Title',

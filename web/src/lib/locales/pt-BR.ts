@@ -3,7 +3,7 @@ import type { Translations } from './en';
 export const ptBR: Translations = {
   // App / meta
   'app.title': 'Gestor de Imóveis',
-  'app.subtitle': 'Portfólio familiar',
+  'app.subtitle': 'Portfólio de imóveis',
   'app.language': 'Idioma',
 
   // Auth / error / 404
@@ -328,7 +328,7 @@ export const ptBR: Translations = {
   'threads.newModal.internalLabel': 'Chat interno',
   'threads.newModal.tenantLogLabel': 'Inquilino',
   'threads.newModal.agencyLogLabel': 'Imobiliária',
-  'threads.newModal.internalHint': 'Uma discussão privada entre os membros da família.',
+  'threads.newModal.internalHint': 'Uma discussão privada entre os membros da equipe.',
   'threads.newModal.tenantLogHint': 'Um registro de conversas com um inquilino (WhatsApp, e-mail, ligações…).',
   'threads.newModal.agencyLogHint': 'Um registro de conversas com uma imobiliária (WhatsApp, e-mail, ligações…).',
   'threads.newModal.fieldTitle': 'Título',

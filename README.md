@@ -1,6 +1,6 @@
 # Property Manager
 
-A property management app for a family-owned company that rents properties through several real-estate agencies. It runs entirely on Cloudflare's free tier:
+A small, self-hosted property management app for owners who rent out a handful of properties, directly or through real-estate agencies. It tracks properties, leases, tenants, agencies, documents and message threads, and runs entirely on Cloudflare's free tier:
 
 - **Workers**: a single Worker serves the Hono API (`/api/*`) and the React frontend (through Workers Static Assets).
 - **D1** (SQLite) holds the data. **R2** stores the documents (contracts, deeds, inspections, …).
@@ -46,6 +46,18 @@ Other scripts:
 
 `schema.sql` uses `CREATE … IF NOT EXISTS`, so it is safe to re-run.
 
+## Configuration
+
+Display settings live in the `vars` block of `wrangler.jsonc`, so you can change them without touching the code. They take effect on the next `npm run deploy` (or `wrangler dev` restart):
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `APP_CURRENCY` | `BRL` | ISO 4217 code used to display amounts, e.g. `USD`, `EUR`, `GBP` |
+| `APP_DEFAULT_LOCALE` | `pt-BR` | Interface language for users who haven't picked one: `pt-BR` or `en` |
+| `APP_ADJUSTMENT_INDEXES` | `IPCA,IGP-M,INPC,IVAR,IGP-DI` | Comma-separated rent adjustment indexes suggested in the lease form, e.g. `CPI` or `RPI,CPI`. A "Fixed" option is always offered |
+
+Users can still switch languages from the app; their choice is remembered in the browser. Invalid values are ignored (with a warning in the Worker logs) and the defaults are used.
+
 ## Deploying to Cloudflare
 
 ```bash
@@ -70,7 +82,7 @@ You have to enable R2 once in the dashboard before you can create a bucket. Clou
 ### Protecting the app with Cloudflare Access
 
 1. In **Zero Trust → Access → Applications**, add a **Self-hosted** application. Its domain should be the Worker's hostname: your custom domain/route, or `property-manager.<your-subdomain>.workers.dev`.
-2. Add a policy that allows only your family's emails (for example *Include → Emails*). Access is free for up to 50 users.
+2. Add a policy that allows only your team's emails (for example *Include → Emails*). Access is free for up to 50 users.
 3. Copy the application's **Audience (AUD) tag** and your **team domain** (`<team>.cloudflareaccess.com`) into `wrangler.jsonc`:
 
    ```jsonc
@@ -93,6 +105,7 @@ All endpoints are under `/api` and return JSON. Money is in integer cents and da
 | Method & path | Notes |
 | --- | --- |
 | `GET /me` | Current user |
+| `GET /config` | Display settings (currency, default language, adjustment indexes) |
 | `GET /dashboard` | KPIs, upcoming renewals (≤ 180 days), recent threads |
 | `GET/POST /properties`, `GET/PATCH/PUT/DELETE /properties/:id` | `?q=`, `?status=`; includes the current lease, tenant and agency |
 | `GET/POST /agencies`, `…/:id` | `?q=` |
@@ -110,4 +123,7 @@ Behaviour worth knowing:
 - Properties, tenants and agencies that still have leases (and properties that still have documents) can't be deleted. The API returns `409` with an explanation.
 - Saving an **active** lease on a **vacant** property marks the property as `rented`.
 - Roles (`admin`/`member`) are stored and shown in the UI, but every signed-in user currently has the same permissions.
-- Amounts are displayed in BRL. To change the currency, edit `CURRENCY` in `web/src/lib/format.ts`.
+
+## License
+
+[MIT](LICENSE)

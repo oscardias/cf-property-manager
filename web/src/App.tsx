@@ -5,6 +5,7 @@ import { FeedbackProvider } from './components/feedback';
 import Layout from './components/Layout';
 import { Button, EmptyState, Spinner } from './components/ui';
 import { ApiError, api } from './lib/api';
+import { ConfigContext, DEFAULT_CONFIG, type AppConfig } from './lib/config';
 import { useI18n } from './lib/i18n';
 import { UserContext } from './lib/user';
 import AgenciesPage from './pages/Agencies';
@@ -32,16 +33,24 @@ function NotFound() {
 }
 
 export default function App() {
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, setLocale, applyDefaultLocale } = useI18n();
   const [user, setUser] = useState<User | null>(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
 
   useEffect(() => {
-    api
-      .get<User>('/me')
-      .then(setUser)
+    Promise.all([
+      api.get<User>('/me'),
+      // Older Workers without /config still work with the built-in defaults.
+      api.get<AppConfig>('/config').catch(() => DEFAULT_CONFIG),
+    ])
+      .then(([me, cfg]) => {
+        applyDefaultLocale(cfg.default_locale);
+        setConfig(cfg);
+        setUser(me);
+      })
       .catch((e) => setError({ status: e instanceof ApiError ? e.status : 0, message: (e as Error).message }));
-  }, []);
+  }, [applyDefaultLocale]);
 
   if (error) {
     return (
@@ -67,7 +76,7 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user || !config) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner className="size-6" />
@@ -76,6 +85,7 @@ export default function App() {
   }
 
   return (
+    <ConfigContext.Provider value={config}>
     <UserContext.Provider value={user}>
       <FeedbackProvider>
         <BrowserRouter>
@@ -94,5 +104,6 @@ export default function App() {
         </BrowserRouter>
       </FeedbackProvider>
     </UserContext.Provider>
+    </ConfigContext.Provider>
   );
 }

@@ -9,36 +9,31 @@ import type {
   Role,
   ThreadType,
 } from '../types';
+import { useConfig } from './config';
 import { INTL_LOCALE, translate, useI18n, type Locale } from './i18n';
 
-/** Display currency. Amounts are stored in integer cents. */
-export const CURRENCY = 'BRL';
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
 
-const moneyFormatters: Record<Locale, Intl.NumberFormat> = {
-  'pt-BR': new Intl.NumberFormat(INTL_LOCALE['pt-BR'], { style: 'currency', currency: CURRENCY }),
-  en: new Intl.NumberFormat(INTL_LOCALE.en, { style: 'currency', currency: CURRENCY }),
-};
+function moneyFormatter(locale: Locale, currency: string, compact: boolean): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${compact ? 'c' : ''}`;
+  let f = moneyFormatters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(INTL_LOCALE[locale], {
+      style: 'currency',
+      currency,
+      ...(compact ? { notation: 'compact', maximumFractionDigits: 1 } : {}),
+    });
+    moneyFormatters.set(key, f);
+  }
+  return f;
+}
 
-const moneyCompactFormatters: Record<Locale, Intl.NumberFormat> = {
-  'pt-BR': new Intl.NumberFormat(INTL_LOCALE['pt-BR'], {
-    style: 'currency',
-    currency: CURRENCY,
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }),
-  en: new Intl.NumberFormat(INTL_LOCALE.en, {
-    style: 'currency',
-    currency: CURRENCY,
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }),
-};
+/** Amounts are stored in integer cents; the currency comes from the deployment config. */
+export const formatMoney = (cents: number | null | undefined, locale: Locale, currency: string) =>
+  cents == null ? '—' : moneyFormatter(locale, currency, false).format(cents / 100);
 
-export const formatMoney = (cents: number | null | undefined, locale: Locale = 'pt-BR') =>
-  cents == null ? '—' : moneyFormatters[locale].format(cents / 100);
-
-export const formatMoneyCompact = (cents: number | null | undefined, locale: Locale = 'pt-BR') =>
-  cents == null ? '—' : moneyCompactFormatters[locale].format(cents / 100);
+export const formatMoneyCompact = (cents: number | null | undefined, locale: Locale, currency: string) =>
+  cents == null ? '—' : moneyFormatter(locale, currency, true).format(cents / 100);
 
 /** "1234.56" -> 123456; empty -> null */
 export function toCents(value: string): number | null {
@@ -152,11 +147,12 @@ export const DOC_CATEGORIES: DocumentCategory[] = [
 
 export function useFormat() {
   const { locale, t } = useI18n();
+  const { currency, adjustment_indexes } = useConfig();
 
   return useMemo(
     () => ({
-      formatMoney: (cents: number | null | undefined) => formatMoney(cents, locale),
-      formatMoneyCompact: (cents: number | null | undefined) => formatMoneyCompact(cents, locale),
+      formatMoney: (cents: number | null | undefined) => formatMoney(cents, locale, currency),
+      formatMoneyCompact: (cents: number | null | undefined) => formatMoneyCompact(cents, locale, currency),
       formatDate: (date: string | null | undefined) => formatDate(date, locale),
       formatDateTime: (iso: string | null | undefined) => formatDateTime(iso, locale),
       formatTime: (iso: string) => formatTime(iso, locale),
@@ -171,8 +167,8 @@ export function useFormat() {
       direction: (d: Direction) => t(`direction.${d}`),
       channel: (c: Channel) => t(`channel.${c}`),
       role: (r: Role) => t(`role.${r}`),
-      adjustmentIndexes: ['IPCA', 'IGP-M', 'INPC', 'IVAR', 'IGP-DI', t('adjustment.fixed')],
+      adjustmentIndexes: [...adjustment_indexes, t('adjustment.fixed')],
     }),
-    [locale, t],
+    [locale, t, currency, adjustment_indexes],
   );
 }

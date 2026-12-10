@@ -18,14 +18,19 @@ export const INTL_LOCALE: Record<Locale, string> = {
   en: 'en-US',
 };
 
-function readInitialLocale(): Locale {
+function readSavedLocale(): Locale | null {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'pt-BR' || saved === 'en') return saved;
   } catch {
     // Ignore storage access errors (private mode, etc.)
   }
-  return DEFAULT_LOCALE;
+  return null;
+}
+
+/** Until /api/config loads, use the saved choice or the build default. */
+function readInitialLocale(): Locale {
+  return readSavedLocale() ?? DEFAULT_LOCALE;
 }
 
 export function translate(locale: Locale, key: TranslationKey, vars?: Record<string, string | number>): string {
@@ -38,6 +43,8 @@ interface I18nCtx {
   locale: Locale;
   intlLocale: string;
   setLocale: (locale: Locale) => void;
+  /** Applies the deployment's default language unless the user already picked one. */
+  applyDefaultLocale: (locale: Locale) => void;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
@@ -55,6 +62,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const applyDefaultLocale = useCallback((next: Locale) => {
+    if (!readSavedLocale()) setLocaleState(next);
+  }, []);
+
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = DICTIONARIES[locale]['app.title'];
@@ -66,8 +77,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<I18nCtx>(
-    () => ({ locale, intlLocale: INTL_LOCALE[locale], setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, intlLocale: INTL_LOCALE[locale], setLocale, applyDefaultLocale, t }),
+    [locale, setLocale, applyDefaultLocale, t],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -35,6 +35,11 @@
   // When both are set, the Cf-Access-Jwt-Assertion header is cryptographically verified.
   "vars": {
     "CF_ACCESS_TEAM_DOMAIN": "",
-    "CF_ACCESS_AUD": ""
+    "CF_ACCESS_AUD": "",
+
+    // Display settings (see README → Configuration).
+    "APP_CURRENCY": "BRL",
+    "APP_DEFAULT_LOCALE": "pt-BR",
+    "APP_ADJUSTMENT_INDEXES": "IPCA,IGP-M,INPC,IVAR,IGP-DI"
   }
 }
