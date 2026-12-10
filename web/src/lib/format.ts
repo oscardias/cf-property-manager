@@ -45,7 +45,7 @@ export function toCents(value: string): number | null {
 export const fromCents = (cents: number | null | undefined) => (cents == null ? '' : (cents / 100).toFixed(2));
 
 /** Formats a YYYY-MM-DD date without timezone shifts. */
-export function formatDate(date: string | null | undefined, locale: Locale = 'pt-BR'): string {
+export function formatDate(date: string | null | undefined, locale: Locale = 'en'): string {
   if (!date) return '—';
   const [y, m, d] = date.slice(0, 10).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(INTL_LOCALE[locale], {
@@ -55,7 +55,7 @@ export function formatDate(date: string | null | undefined, locale: Locale = 'pt
   });
 }
 
-export function formatDateTime(iso: string | null | undefined, locale: Locale = 'pt-BR'): string {
+export function formatDateTime(iso: string | null | undefined, locale: Locale = 'en'): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString(INTL_LOCALE[locale], {
     year: 'numeric',
@@ -66,11 +66,11 @@ export function formatDateTime(iso: string | null | undefined, locale: Locale = 
   });
 }
 
-export function formatTime(iso: string, locale: Locale = 'pt-BR'): string {
+export function formatTime(iso: string, locale: Locale = 'en'): string {
   return new Date(iso).toLocaleTimeString(INTL_LOCALE[locale], { hour: 'numeric', minute: '2-digit' });
 }
 
-export function formatDayHeading(iso: string, locale: Locale = 'pt-BR'): string {
+export function formatDayHeading(iso: string, locale: Locale = 'en'): string {
   return new Date(iso).toLocaleDateString(INTL_LOCALE[locale], {
     weekday: 'short',
     month: 'short',
@@ -79,7 +79,7 @@ export function formatDayHeading(iso: string, locale: Locale = 'pt-BR'): string 
   });
 }
 
-export function formatRelative(iso: string | null | undefined, locale: Locale = 'pt-BR'): string {
+export function formatRelative(iso: string | null | undefined, locale: Locale = 'en'): string {
   if (!iso) return '';
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.round(diff / 60000);
@@ -99,7 +99,7 @@ export function formatBytes(n: number | null | undefined): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function daysLabel(days: number | null | undefined, locale: Locale = 'pt-BR'): string {
+export function daysLabel(days: number | null | undefined, locale: Locale = 'en'): string {
   if (days == null) return '';
   if (days < 0) return translate(locale, 'days.overdue', { count: -days });
   if (days === 0) return translate(locale, 'days.today');

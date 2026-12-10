@@ -6,7 +6,7 @@ export type Locale = 'pt-BR' | 'en';
 export type { TranslationKey };
 
 const STORAGE_KEY = 'property-manager:locale';
-const DEFAULT_LOCALE: Locale = 'pt-BR';
+const DEFAULT_LOCALE: Locale = 'en';
 
 const DICTIONARIES: Record<Locale, Translations> = {
   'pt-BR': ptBR,

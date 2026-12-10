@@ -8,9 +8,9 @@ export interface Env {
   CF_ACCESS_TEAM_DOMAIN?: string;
   /** Local development only (.dev.vars): user to authenticate as when no Access header is present. */
   DEV_USER_EMAIL?: string;
-  /** ISO 4217 currency code used to display amounts, e.g. "BRL", "USD", "EUR". Default: BRL. */
+  /** ISO 4217 currency code used to display amounts, e.g. "USD", "EUR", "BRL". Default: USD. */
   APP_CURRENCY?: string;
-  /** Interface language for users who haven't picked one: "pt-BR" or "en". Default: pt-BR. */
+  /** Interface language for users who haven't picked one: "en" or "pt-BR". Default: en. */
   APP_DEFAULT_LOCALE?: string;
   /** Comma-separated rent adjustment indexes suggested in the lease form, e.g. "IPCA,IGP-M" or "CPI". */
   APP_ADJUSTMENT_INDEXES?: string;

@@ -62,8 +62,8 @@ Re-run `npm run secrets:push` whenever you change the file. Secrets can't be rea
 | --- | --- | --- |
 | `CF_ACCESS_TEAM_DOMAIN` | (required) | Your Access team domain, e.g. `yourteam.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | (required) | The Access application's Audience (AUD) tag |
-| `APP_CURRENCY` | `BRL` | ISO 4217 code used to display amounts, e.g. `USD`, `EUR`, `GBP` |
-| `APP_DEFAULT_LOCALE` | `pt-BR` | Interface language for users who haven't picked one: `pt-BR` or `en` |
+| `APP_CURRENCY` | `USD` | ISO 4217 code used to display amounts, e.g. `EUR`, `GBP`, `BRL` |
+| `APP_DEFAULT_LOCALE` | `en` | Interface language for users who haven't picked one: `en` or `pt-BR` |
 | `APP_ADJUSTMENT_INDEXES` | (none) | Comma-separated rent adjustment indexes suggested in the lease form, e.g. `IPCA,IGP-M` or `CPI`. A "Fixed" option is always offered |
 
 Users can still switch languages from the app; their choice is remembered in the browser. Invalid display values are ignored (with a warning in the Worker logs) and the defaults are used. To try the display settings locally, add them to `.dev.vars`.

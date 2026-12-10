@@ -10,7 +10,7 @@ export interface AppConfig {
   adjustment_indexes: string[];
 }
 
-const FALLBACK: AppConfig = { currency: 'BRL', default_locale: 'pt-BR', adjustment_indexes: [] };
+const FALLBACK: AppConfig = { currency: 'USD', default_locale: 'en', adjustment_indexes: [] };
 
 function validCurrency(code: string): boolean {
   try {

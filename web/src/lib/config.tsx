@@ -8,7 +8,7 @@ export interface AppConfig {
   adjustment_indexes: string[];
 }
 
-export const DEFAULT_CONFIG: AppConfig = { currency: 'BRL', default_locale: 'pt-BR', adjustment_indexes: [] };
+export const DEFAULT_CONFIG: AppConfig = { currency: 'USD', default_locale: 'en', adjustment_indexes: [] };
 
 export const ConfigContext = createContext<AppConfig>(DEFAULT_CONFIG);
 export const useConfig = () => useContext(ConfigContext);

@@ -4,6 +4,6 @@
 DEV_USER_EMAIL=dev@example.com
 
 # Optional: try the display settings locally (see .prod.vars.example).
-# APP_CURRENCY=USD
-# APP_DEFAULT_LOCALE=en
-# APP_ADJUSTMENT_INDEXES=CPI
+# APP_CURRENCY=BRL
+# APP_DEFAULT_LOCALE=pt-BR
+# APP_ADJUSTMENT_INDEXES=IPCA,IGP-M
