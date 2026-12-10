@@ -43,20 +43,30 @@ Other scripts:
 | `npm run db:migrate:remote` | Applies `schema.sql` to the production D1 |
 | `npm run db:seed:remote` | Loads the sample data into production (usually not wanted) |
 | `npm run deploy` | Builds the frontend and deploys the Worker |
+| `npm run secrets:push` | Stores every line of `.prod.vars` as a Worker secret |
 
 `schema.sql` uses `CREATE … IF NOT EXISTS`, so it is safe to re-run.
 
 ## Configuration
 
-Display settings live in the `vars` block of `wrangler.jsonc`, so you can change them without touching the code. They take effect on the next `npm run deploy` (or `wrangler dev` restart):
+The repo contains nothing specific to a deployment: `wrangler.jsonc` has no IDs and no settings. Your settings live in a git-ignored `.prod.vars` file and are stored in Cloudflare as **Worker secrets**, so they survive every deploy:
+
+```bash
+cp .prod.vars.example .prod.vars    # fill it in
+npm run secrets:push                # = wrangler secret bulk .prod.vars
+```
+
+Re-run `npm run secrets:push` whenever you change the file. Secrets can't be read back from Cloudflare, so `.prod.vars` is your source of truth. None of the values are confidential, so keep a copy wherever is convenient.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
+| `CF_ACCESS_TEAM_DOMAIN` | (required) | Your Access team domain, e.g. `yourteam.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | (required) | The Access application's Audience (AUD) tag |
 | `APP_CURRENCY` | `BRL` | ISO 4217 code used to display amounts, e.g. `USD`, `EUR`, `GBP` |
 | `APP_DEFAULT_LOCALE` | `pt-BR` | Interface language for users who haven't picked one: `pt-BR` or `en` |
-| `APP_ADJUSTMENT_INDEXES` | `IPCA,IGP-M,INPC,IVAR,IGP-DI` | Comma-separated rent adjustment indexes suggested in the lease form, e.g. `CPI` or `RPI,CPI`. A "Fixed" option is always offered |
+| `APP_ADJUSTMENT_INDEXES` | (none) | Comma-separated rent adjustment indexes suggested in the lease form, e.g. `IPCA,IGP-M` or `CPI`. A "Fixed" option is always offered |
 
-Users can still switch languages from the app; their choice is remembered in the browser. Invalid values are ignored (with a warning in the Worker logs) and the defaults are used.
+Users can still switch languages from the app; their choice is remembered in the browser. Invalid display values are ignored (with a warning in the Worker logs) and the defaults are used. To try the display settings locally, add them to `.dev.vars`.
 
 ## Deploying to Cloudflare
 
@@ -64,39 +74,30 @@ Users can still switch languages from the app; their choice is remembered in the
 # 1. Log in
 npx wrangler login
 
-# 2. Create the D1 database, then copy the printed database_id into wrangler.jsonc
-npx wrangler d1 create property-manager-db
-
-# 3. Create the R2 bucket (the name must match "bucket_name" in wrangler.jsonc)
+# 2. Create the R2 bucket (the name must match "bucket_name" in wrangler.jsonc)
 npx wrangler r2 bucket create property-manager-documents
+
+# 3. Deploy. The first deploy creates the D1 database (or lets you pick an existing one).
+npm run deploy
 
 # 4. Create the tables in the remote database
 npm run db:migrate:remote
-
-# 5. Deploy
-npm run deploy
 ```
 
 You have to enable R2 once in the dashboard before you can create a bucket. Cloudflare may ask for a payment method even though usage within the free tier (10 GB of storage) costs nothing.
+
+Until you finish the next section, the app refuses every request: it won't run without Cloudflare Access.
 
 ### Protecting the app with Cloudflare Access
 
 1. In **Zero Trust → Access → Applications**, add a **Self-hosted** application. Its domain should be the Worker's hostname: your custom domain/route, or `property-manager.<your-subdomain>.workers.dev`.
 2. Add a policy that allows only your team's emails (for example *Include → Emails*). Access is free for up to 50 users.
-3. Copy the application's **Audience (AUD) tag** and your **team domain** (`<team>.cloudflareaccess.com`) into `wrangler.jsonc`:
-
-   ```jsonc
-   "vars": {
-     "CF_ACCESS_TEAM_DOMAIN": "yourteam.cloudflareaccess.com",
-     "CF_ACCESS_AUD": "your-application-aud-tag"
-   }
-   ```
-
-4. Run `npm run deploy` again.
+3. Put the application's **Audience (AUD) tag** and your **team domain** (`<team>.cloudflareaccess.com`) in `.prod.vars`, along with any display settings (see [Configuration](#configuration)).
+4. Run `npm run secrets:push`. Secrets apply immediately; no redeploy is needed.
 
 When both variables are set, the Worker verifies the `Cf-Access-Jwt-Assertion` JWT (RS256 signature against your team's certificates, audience, issuer, expiry) and reads the user's email from it. Requests without a valid token get a `401`.
 
-> **Important:** if these two variables are empty and `DEV_USER_EMAIL` isn't set either, the Worker refuses every API request with a `500` ("Server authentication is not configured"), so a missing setting fails closed. Never set `DEV_USER_EMAIL` in production: it belongs only in `.dev.vars`, and while it is set (and Access verification is off) the Worker trusts the `Cf-Access-Authenticated-User-Email` header as-is.
+> **Important:** if these two secrets are missing and `DEV_USER_EMAIL` isn't set either, the Worker refuses every API request with a `500` ("Server authentication is not configured"), so a missing setting fails closed. Never set `DEV_USER_EMAIL` in production: it belongs only in `.dev.vars`, and while it is set (and Access verification is off) the Worker trusts the `Cf-Access-Authenticated-User-Email` header as-is.
 
 ## API overview
 

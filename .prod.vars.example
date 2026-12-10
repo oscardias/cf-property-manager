@@ -1,0 +1,14 @@
+# Production settings for your deployment. Copy to .prod.vars (git-ignored), fill it in,
+# then run `npm run secrets:push` to store every line as a Worker secret.
+# None of these values are confidential; they're secrets only so they stay out of the repo
+# and survive deploys. Re-run `npm run secrets:push` after changing anything here.
+
+# Required: Cloudflare Access (Zero Trust → Access → Applications → your app).
+# Without both, the Worker refuses every request.
+CF_ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com
+CF_ACCESS_AUD=your-application-aud-tag
+
+# Optional display settings (defaults: BRL, pt-BR, no suggestions).
+APP_CURRENCY=BRL
+APP_DEFAULT_LOCALE=pt-BR
+APP_ADJUSTMENT_INDEXES=IPCA,IGP-M,INPC,IVAR,IGP-DI

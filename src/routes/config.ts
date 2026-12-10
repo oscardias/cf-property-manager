@@ -21,7 +21,7 @@ function validCurrency(code: string): boolean {
   }
 }
 
-/** Reads display settings from Worker vars (wrangler.jsonc), falling back to safe defaults. */
+/** Reads display settings from Worker secrets/vars (see .prod.vars.example), falling back to these defaults. */
 export function readConfig(env: Env): AppConfig {
   const currency = env.APP_CURRENCY?.trim().toUpperCase();
   const locale = env.APP_DEFAULT_LOCALE?.trim();

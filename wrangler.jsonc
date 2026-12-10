@@ -15,12 +15,12 @@
     "run_worker_first": ["/api/*"]
   },
 
+  // database_id is intentionally omitted: the first `wrangler deploy` creates the database
+  // (or lets you pick an existing one) and binds it by name. Nothing deployment-specific lives here.
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "property-manager-db",
-      // Replace with the id printed by `npx wrangler d1 create property-manager-db`
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_name": "property-manager-db"
     }
   ],
 
@@ -29,17 +29,9 @@
       "binding": "BUCKET",
       "bucket_name": "property-manager-documents"
     }
-  ],
+  ]
 
-  // Cloudflare Access settings (set real values before deploying, see README).
-  // When both are set, the Cf-Access-Jwt-Assertion header is cryptographically verified.
-  "vars": {
-    "CF_ACCESS_TEAM_DOMAIN": "",
-    "CF_ACCESS_AUD": "",
-
-    // Display settings (see README → Configuration).
-    "APP_CURRENCY": "BRL",
-    "APP_DEFAULT_LOCALE": "pt-BR",
-    "APP_ADJUSTMENT_INDEXES": "IPCA,IGP-M,INPC,IVAR,IGP-DI"
-  }
+  // No "vars" on purpose: deployment settings (Cloudflare Access, currency, language, …) are
+  // Worker secrets, pushed from your git-ignored .prod.vars with `npm run secrets:push`.
+  // See README → Configuration. Defaults for the display settings live in src/routes/config.ts.
 }
